@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"testing"
 	"sync/atomic"
 
 	roomlayout "github.com/veltylabs/room_layout"
@@ -118,6 +119,22 @@ func (m *mockPublisher) Publish(e events.Event) {
 }
 
 func newTestEnv(tenantID string) *testEnv {
+	return newTestEnvWith(tenantID, nil)
+}
+
+// roomlayoutWithAreas es el módulo del entorno con el lector de áreas de la app (Deps.Areas).
+func roomlayoutWithAreas(t *testing.T, env *testEnv) *roomlayout.Module {
+	t.Helper()
+	zone, _ := time.LoadZone("America/Santiago")
+	mod, err := roomlayout.New(env.db, roomlayout.Deps{IDs: env.ids, Categories: env.cats, Occupants: env.occs, TenantID: "tenantA", Zone: zone, Hours: env.hours, Areas: fakeAreas{}, Publisher: env.publisher})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return mod
+}
+
+// newTestEnvWith es newTestEnv con el lector de equipos de red de la app (Deps.Devices); nil = sin él.
+func newTestEnvWith(tenantID string, devices roomlayout.DeviceReader) *testEnv {
 	db := orm.New(mem.New())
 	ids := &simpleIDs{}
 	cats := newFakeCategories()
@@ -143,6 +160,7 @@ func newTestEnv(tenantID string) *testEnv {
 		TenantID:   tenantID,
 		Zone:       zone,
 		Hours:      hours,
+		Devices:    devices,
 		Publisher:  pub,
 		Clock: func() time.Nano {
 			return env.clockSec.Nano()

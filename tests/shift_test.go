@@ -46,17 +46,30 @@ func TestSaveShiftValidationAndOccupantSnapshot(t *testing.T) {
 		t.Fatalf("expected ErrUnknownCategory, got %v", err)
 	}
 
-	// 3. Category not allowed for room
+	// 3. D8: asignar una categoría del catálogo que el espacio no tenía la habilita en la misma transacción
 	form = roomlayout.RoomShiftForm{
-		RoomId:     r.Id,
-		CategoryId: "cat2",
-		DayOfWeek:  roomlayout.WeekdayMonday,
-		Start:      "10:00",
-		End:        "12:00",
+		RoomId:        r.Id,
+		CategoryId:    "cat2",
+		OccupantLabel: "Dr. Auto",
+		DayOfWeek:     roomlayout.WeekdayTuesday,
+		Start:         "10:00",
+		End:           "12:00",
 	}
-	_, err = env.mod.SaveShift("tenantA", form)
-	if err != roomlayout.ErrCategoryNotAllowed {
-		t.Fatalf("expected ErrCategoryNotAllowed, got %v", err)
+	if _, err = env.mod.SaveShift("tenantA", form); err != nil {
+		t.Fatalf("D8: expected SaveShift to auto-enable cat2, got %v", err)
+	}
+	cats, err := env.mod.ListRoomCategories("tenantA", r.Id)
+	if err != nil {
+		t.Fatalf("ListRoomCategories failed: %v", err)
+	}
+	foundCat2 := false
+	for _, c := range cats {
+		if c.Key == "cat2" {
+			foundCat2 = true
+		}
+	}
+	if !foundCat2 {
+		t.Fatalf("D8: expected cat2 to be enabled on room %s, got %v", r.Id, cats)
 	}
 
 	// 4. Occupant snapshot test

@@ -1,11 +1,17 @@
 package ui
 
 import (
+	roomlayout "github.com/veltylabs/room_layout"
+	"webtyp.com/components/modaldialog"
 	"webtyp.com/components/segmentedcontrol"
+	"webtyp.com/components/selectsearch"
 	"webtyp.com/dom"
 	"webtyp.com/fmt"
 	"webtyp.com/html"
 	"webtyp.com/lang"
+	"webtyp.com/msgtype"
+	"webtyp.com/time"
+	"webtyp.com/widget"
 )
 
 type Stage4Operacion struct {
@@ -19,13 +25,23 @@ type Stage4Operacion struct {
 	Layer            string // "occupancy", "equipment"
 	SelectedRoomID   string
 	SelectedDoctorID string
-	DoctorSearch     string
 	sliderNodes      *dom.SignalNodes
+	toolbarNodes     *dom.SignalNodes // la barra de opciones (rerender)
+	picker           *selectsearch.SelectSearch
+	pickerShown      bool
+	asideNodes       *dom.SignalNodes         // el panel lateral (rebuildAside)
+	addOccupant      *modaldialog.ModalDialog // «+ Agregar profesional»: el alta del módulo dueño (Steps.NewOccupant)
+	addOccupantNodes *dom.SignalNodes
+	assignModal      *modaldialog.ModalDialog // diálogo de asignar profesional → especialidad → días × mañana/tarde (D8, D9)
+	assignNodes      *dom.SignalNodes
+	assignGridNodes  *dom.SignalNodes
+	assignRoomID     string
+	assignDocID      string
+	assignCatID      string
+	assignSlots      [6][2]bool // [day-1][0=morning, 1=afternoon]
 }
 
 func (s *Stage4Operacion) Render() *dom.Element {
-	root := s.Root
-
 	if s.Mode == "" {
 		s.Mode = "plan"
 	}
@@ -42,6 +58,33 @@ func (s *Stage4Operacion) Render() *dom.Element {
 		s.Layer = "occupancy"
 	}
 
+	s.toolbarNodes = dom.NewNodes(s.toolbar()...)
+	toolbar := html.Div().BindChildren(s.toolbarNodes)
+
+	columns := html.Div().Class(clsColumns)
+
+	// Left: Content (Floor Map Canvas)
+	content := html.Div().Class(clsContent)
+	s.sliderNodes = dom.NewNodes(s.buildFloorCards()...)
+	slider := html.Div().Class(clsFloorStrip).BindChildren(s.sliderNodes)
+	content.Child(slider)
+
+	// Right: Aside (Selected Room Detail OR Doctors & Alerts): su propia región, que Refresh vuelve a armar.
+	s.asideNodes = dom.NewNodes(s.asideContent()...)
+	aside := html.Aside().Class(clsAside).Child(html.Div().BindChildren(s.asideNodes), s.professionalsPanel())
+
+	columns.Child(content, aside)
+
+	layout := html.Div().Class(clsStage).
+		Child(toolbar, columns, s.addOccupantDialog(), s.assignDialog())
+
+	return layout
+}
+
+// toolbar es la barra de «Operación» en una fila (dos si no cabe): Planificar/Ahora, el período o el día, la capa y
+// «Configurar mapa». Tiene su propia región: cambiar una opción la vuelve a armar junto con los pisos (rerender).
+func (s *Stage4Operacion) toolbar() []*dom.Element {
+	root := s.Root
 	modeSeg := &segmentedcontrol.SegmentedControl{
 		Options: []segmentedcontrol.Option{
 			{Value: "plan", Label: "Plan"},
@@ -50,7 +93,7 @@ func (s *Stage4Operacion) Render() *dom.Element {
 		Selected: s.Mode,
 		OnChange: func(val string) {
 			s.Mode = val
-			root.Refresh()
+			s.rerender()
 		},
 	}
 
@@ -63,15 +106,7 @@ func (s *Stage4Operacion) Render() *dom.Element {
 			root.GoToStage(0)
 		})
 
-	header := html.Header().Class(clsHeader).
-		Child(
-			modeSeg,
-			html.Div().Class(clsActions).
-				Child(configBtn),
-		)
-
-	// Toolbar
-	toolbar := html.Div().Class("rm-toolbar")
+	toolbar := html.Div().Class(clsToolbar).Child(modeSeg)
 
 	if s.Mode == "plan" {
 		periodSeg := &segmentedcontrol.SegmentedControl{
@@ -82,7 +117,7 @@ func (s *Stage4Operacion) Render() *dom.Element {
 			Selected: s.PlanPeriod,
 			OnChange: func(val string) {
 				s.PlanPeriod = val
-				root.Refresh()
+				s.rerender()
 			},
 		}
 
@@ -107,17 +142,17 @@ func (s *Stage4Operacion) Render() *dom.Element {
 		toolbar.Child(periodSeg, stats)
 	} else {
 		// "now" mode: Day chips + Shift toggle
-		dayChips := html.Div().Class("rm-day-chips")
+		dayChips := html.Div().Class(clsSeg)
 		dayNames := []string{"Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"}
 		for i, name := range dayNames {
 			dayIdx := i + 1
-			chip := html.Button().Class("chip")
+			chip := html.Button().Class(clsSegItem).Attr("type", "button")
 			if s.NowDay == dayIdx {
-				chip.Class("chip", "on")
+				chip.SetState(widget.Selected)
 			}
 			chip.Text(name).OnClick(func(dom.Event) {
 				s.NowDay = dayIdx
-				root.Refresh()
+				s.rerender()
 			})
 			dayChips.Child(chip)
 		}
@@ -130,7 +165,7 @@ func (s *Stage4Operacion) Render() *dom.Element {
 			Selected: s.NowShift,
 			OnChange: func(val string) {
 				s.NowShift = val
-				root.Refresh()
+				s.rerender()
 			},
 		}
 
@@ -141,64 +176,47 @@ func (s *Stage4Operacion) Render() *dom.Element {
 	layerSeg := &segmentedcontrol.SegmentedControl{
 		Options: []segmentedcontrol.Option{
 			{Value: "occupancy", Label: "Occupancy"},
-			{Value: "equipment", Label: "Operation"},
+			{Value: "equipment", Label: "Functioning"},
 		},
 		Selected: s.Layer,
 		OnChange: func(val string) {
 			s.Layer = val
-			root.Refresh()
+			s.rerender()
 		},
 	}
-	toolbar.Child(layerSeg)
+	toolbar.Child(layerSeg, html.Div().Class(clsActions).Child(configBtn))
 
-	columns := html.Div().Class(clsColumns)
+	return []*dom.Element{toolbar}
+}
 
-	// Left: Content (Floor Map Canvas)
-	content := html.Div().Class(clsContent)
-	s.sliderNodes = dom.NewNodes(s.buildFloorCards()...)
-	slider := html.Div().Class(clsSlider).BindChildren(s.sliderNodes)
-	content.Child(slider)
+// rerender vuelve a dibujar lo que depende de las opciones de la barra: la barra, los pisos y el panel lateral.
+// Antes las opciones llamaban a Refresh, que no rehacía la barra ni los pisos, y cambiar de modo no se veía.
+func (s *Stage4Operacion) rerender() {
+	if s.toolbarNodes != nil {
+		s.toolbarNodes.Set(s.toolbar())
+	}
+	s.RebuildFloors()
+	s.rebuildAside()
+}
 
-	// Right: Aside (Selected Room Detail OR Doctors & Alerts)
-	aside := html.Aside().Class(clsAside)
+// rebuildAside vuelve a armar el panel lateral: el espacio tocado, o profesionales y alertas.
+func (s *Stage4Operacion) rebuildAside() {
+	if s.asideNodes != nil {
+		s.asideNodes.Set(s.asideContent())
+	}
+	if s.picker != nil && s.pickerShown {
+		s.picker.SetOptions(s.professionalOptions())
+	}
+}
 
-	var selectedRoom *RoomData
-	if s.SelectedRoomID != "" {
-		for i := range root.Rooms {
-			if root.Rooms[i].ID == s.SelectedRoomID {
-				selectedRoom = &root.Rooms[i]
-				break
-			}
+// asideContent es el panel lateral: el detalle del espacio seleccionado, o sin selección los profesionales y alertas.
+func (s *Stage4Operacion) asideContent() []*dom.Element {
+	for i := range s.Root.Rooms {
+		if s.Root.Rooms[i].ID == s.SelectedRoomID && s.SelectedRoomID != "" {
+			return []*dom.Element{s.renderAlertsPanel(), s.renderRoomDetailPanel(&s.Root.Rooms[i])}
 		}
 	}
-
-	if selectedRoom != nil {
-		roomDetailPanel := s.renderRoomDetailPanel(selectedRoom)
-		aside.Child(roomDetailPanel)
-	} else {
-		// Professionals & Alerts Panel
-		proPanel := s.renderProfessionalsPanel()
-		alertsPanel := s.renderAlertsPanel()
-		aside.Child(proPanel, alertsPanel)
-	}
-
-	columns.Child(content, aside)
-
-	// Footer
-	footer := html.Footer().Class(clsFooter).
-		Child(
-			html.Button().Class(clsButton).Text("← "+lang.Translate("Equipment").String()).
-				OnClick(func(dom.Event) {
-					root.GoToStage(2)
-				}),
-			html.Span().Class(clsSummary).
-				Text(lang.Translate("Operation").String()),
-		)
-
-	layout := html.Div().Class(clsStage).
-		Child(header, footer, toolbar, columns)
-
-	return layout
+	return []*dom.Element{s.renderAlertsPanel()}
 }
 
 func (s *Stage4Operacion) RebuildFloors() {
@@ -211,7 +229,7 @@ func (s *Stage4Operacion) buildFloorCards() []*dom.Element {
 	root := s.Root
 	var cards []*dom.Element
 
-	for _, i := range root.shownFloors() {
+	for i := range root.Floors { // todos los pisos: la fila los muestra lado a lado (PartFloorStrip)
 		fl := &root.Floors[i]
 
 		floorCard := html.Article().Class(clsFloor).Key(fmt.Sprintf("floor-s4-%s-%dx%d", fl.ID, root.Cols, root.Rows))
@@ -219,27 +237,11 @@ func (s *Stage4Operacion) buildFloorCards() []*dom.Element {
 			Child(
 				html.Span().Class(clsFloorBadge).Text(fmt.Sprint(fl.Position)),
 				html.Span().Class(clsFloorName).Text(fl.Name),
-				root.floorNav(),
 			)
 
-		gridEl := applyStyle(html.Div().Class("grid"), fmt.Sprintf(planGrid, root.Cols))
-
-		for r := 0; r < root.Rows; r++ {
-			rowIdx := r
-			for c := 0; c < root.Cols; c++ {
-				colIdx := c
-				coord := FormatCell(rowIdx, colIdx)
-				cellEl := html.Div().Class("cell")
-
-				room := FindRoomByCell(root.Rooms, fl.ID, coord)
-				applyStyle(cellEl, gridPos(rowIdx, colIdx)+planCell(fl, room, coord)+planContent+" position: relative;")
-				if room == nil {
-					gridEl.Child(cellEl)
-					continue
-				}
-
-				gridEl.Child(cellEl)
-			}
+		gridEl := applyStyle(html.Div().Class("grid"), planGridStyle(root.Cols, root.Rows))
+		for _, rect := range floorSurfaceRects(fl, root.Rooms, "", plain) {
+			gridEl.Child(rect)
 		}
 
 		for _, outline := range root.roomOutlines(fl.ID, "", plain, nameNone) {
@@ -269,7 +271,10 @@ func (s *Stage4Operacion) renderRoomOverlay(room *RoomData, floorID string) *dom
 		ov.Class("ov", "sel")
 	}
 
-	ov.Child(html.Span().Class("ov-name").Text(room.Name))
+	if s.SelectedDoctorID != "" && s.worksIn(room.ID, s.SelectedDoctorID) {
+		ov.SetState(widget.Selected) // el profesional elegido trabaja aquí
+	}
+	ov.Child(html.Span().Class(clsRoomName).Text(room.Name))
 
 	if s.Layer == "equipment" {
 		// Funcionamiento layer: show equipment alert status
@@ -289,21 +294,23 @@ func (s *Stage4Operacion) renderRoomOverlay(room *RoomData, floorID string) *dom
 		}
 		ov.Child(toks)
 	} else if s.Mode == "plan" && s.PlanPeriod == "week" {
-		// Mini calendar 6x2
-		mc := html.Div().Class("mc")
-		days := []int{1, 2, 3, 4, 5, 6}
-		for _, d := range days {
-			// Morning
-			sqM := html.Div().Class("sq")
-			if s.isRoomOccupied(room.ID, d, "09:00") {
-				sqM.Class("sq", "occ")
+		// Semana mini 6×2 (fila 1: L–S mañana; fila 2: L–S tarde) con horarios reales de la clínica (D9).
+		mc := html.Div().Class(clsMiniWeek)
+		for d := 1; d <= 6; d++ {
+			b := root.dayBlock(d)
+			sqM := html.Div().Class(clsMiniCell)
+			if b.IsOpen && b.MorningEnd > b.MorningStart && s.isRoomOccupied(room.ID, d, dayBlock{b.MorningStart, b.MorningEnd}) {
+				sqM.SetState(widget.Selected)
 			}
-			// Afternoon
-			sqA := html.Div().Class("sq")
-			if s.isRoomOccupied(room.ID, d, "14:00") {
-				sqA.Class("sq", "occ")
+			mc.Child(sqM)
+		}
+		for d := 1; d <= 6; d++ {
+			b := root.dayBlock(d)
+			sqA := html.Div().Class(clsMiniCell)
+			if b.IsOpen && b.AfternoonEnd > b.AfternoonStart && s.isRoomOccupied(room.ID, d, dayBlock{b.AfternoonStart, b.AfternoonEnd}) {
+				sqA.SetState(widget.Selected)
 			}
-			mc.Child(sqM, sqA)
+			mc.Child(sqA)
 		}
 		ov.Child(mc)
 	} else if s.Mode == "plan" && s.PlanPeriod == "month" {
@@ -318,11 +325,12 @@ func (s *Stage4Operacion) renderRoomOverlay(room *RoomData, floorID string) *dom
 		ov.Child(html.Span().Class("pct").Text(fmt.Sprint(pct) + "%"))
 	} else if s.Mode == "now" {
 		// Ahora mode
-		hour := "09:00"
+		db := root.dayBlock(s.NowDay)
+		block := dayBlock{db.MorningStart, db.MorningEnd}
 		if s.NowShift == "afternoon" {
-			hour = "14:00"
+			block = dayBlock{db.AfternoonStart, db.AfternoonEnd}
 		}
-		doctorName := s.getOccupantName(room.ID, s.NowDay, hour)
+		doctorName := s.getOccupantName(room.ID, s.NowDay, block)
 		if doctorName != "" {
 			docBox := html.Div().Class("now").
 				Child(
@@ -375,97 +383,280 @@ func (s *Stage4Operacion) renderRoomDetailPanel(room *RoomData) *dom.Element {
 					html.Span().Text(shift.OccupantLabel+" ("+shift.StartHour+" - "+shift.EndHour+")"),
 					html.Button().Class(clsDanger).Text("✕").
 						OnClick(func(dom.Event) {
-							var updated []ShiftData
-							for _, item := range root.Shifts {
-								if item.ID != shift.ID {
-									updated = append(updated, item)
-								}
-							}
-							root.Shifts = updated
-							root.Refresh()
+							root.deleteShift(shift.ID)
 						}),
 				)
 			shiftsList.Child(row)
 		}
 	}
-	panel.Child(shiftsList)
-
-	// Quick shift assign form
-	var selectedDocID string
-	if len(root.Doctors) > 0 {
-		selectedDocID = root.Doctors[0].ID
-	}
-	assignForm := html.Div().Class("rm-assign-box").
-		Child(
-			html.Span().Class(clsField).Text(lang.Translate("Assign a shift to a professional").String()+":"),
-			dom.NewElement("select").Class(clsInput).
-				Child(func() []dom.Component {
-					var opts []dom.Component
-					for _, doc := range root.Doctors {
-						opts = append(opts, html.Option(doc.ID, doc.Name+" ("+doc.Specialty+")"))
-					}
-					return opts
-				}()...),
-			html.Button().Class(clsPrimary).
-				Text("+ "+lang.Translate("Assign Monday morning").String()).
-				OnClick(func(dom.Event) {
-					docName := "Dr. Juan Pérez"
-					for _, d := range root.Doctors {
-						if d.ID == selectedDocID {
-							docName = d.Name
-							break
-						}
-					}
-					newShift := ShiftData{
-						ID:            root.NewID(),
-						RoomID:        room.ID,
-						OccupantID:    selectedDocID,
-						OccupantLabel: docName,
-						DayOfWeek:     1, // Lunes
-						StartHour:     "09:00",
-						EndHour:       "13:00",
-					}
-					root.Shifts = append(root.Shifts, newShift)
-					root.Refresh()
-				}),
-		)
-	panel.Child(assignForm)
+	panel.Child(
+		html.Button().Class(clsPrimary).Attr("type", "button").Attr("name", buttonAssignShift).
+			Text("+ " + lang.Translate("Assign professional").String()).
+			OnClick(func(dom.Event) { s.openAssignDialog(room) }),
+		shiftsList,
+	)
 
 	return panel
 }
 
-func (s *Stage4Operacion) renderProfessionalsPanel() *dom.Element {
-	root := s.Root
-	panel := html.Div().Class(clsPanel).
-		Child(
-			html.Span().Class(clsPanelTitle).Text(lang.Translate("Professionals").String()),
-			html.Input("search").Class(clsInput).Attr("placeholder", lang.Translate("Search professional").String()).
-				OnChange(func(e dom.Event) {
-					// Search filter
-				}),
-		)
+// assignDialog es el diálogo para asignar profesional → especialidad → días × mañana/tarde en un espacio (D8, D9).
+func (s *Stage4Operacion) assignDialog() *dom.Element {
+	s.assignNodes = dom.NewNodes()
+	s.assignModal = &modaldialog.ModalDialog{
+		Title:   lang.Text("Assign professional"),
+		Content: html.Div().BindChildren(s.assignNodes),
+	}
+	return html.Div().Child(s.assignModal)
+}
 
-	for _, doc := range root.Doctors {
-		doctor := doc
-		item := html.Button().Class("pro").
-			Child(
-				html.Span().Class("av", "av-m").Text(doctor.Initials),
-				html.Div().Class("rm-pro-info").
-					Child(
-						html.Strong().Text(doctor.Name),
-						html.Span().Class(clsField).Text(doctor.Specialty),
-						html.Div().Class("meter").
-							Child(html.Span().StyleProp("width", fmt.Sprintf("%d%%", doctor.WeeklyOccupancy))),
-					),
-			).
-			OnClick(func(dom.Event) {
-				s.SelectedDoctorID = doctor.ID
-				root.Refresh()
-			})
-		panel.Child(item)
+func (s *Stage4Operacion) openAssignDialog(room *RoomData) {
+	s.assignRoomID = room.ID
+	s.assignDocID = s.SelectedDoctorID
+	s.assignCatID = ""
+	s.assignSlots = [6][2]bool{}
+	if s.assignDocID != "" {
+		s.assignCatID = s.matchCategoryForDoctor(s.assignDocID)
+	}
+	if s.assignCatID == "" && len(s.Root.Categories) == 1 {
+		s.assignCatID = s.Root.Categories[0].ID
+	}
+	s.renderAssignBody()
+	s.assignModal.Open()
+}
+
+func (s *Stage4Operacion) matchCategoryForDoctor(docID string) string {
+	var area string
+	for _, d := range s.Root.Doctors {
+		if d.ID == docID {
+			area = d.Specialty
+			break
+		}
+	}
+	if area == "" {
+		return ""
+	}
+	for _, c := range s.Root.Categories {
+		if c.Label == area {
+			return c.ID
+		}
+	}
+	return ""
+}
+
+func (s *Stage4Operacion) renderAssignBody() {
+	if s.assignNodes == nil {
+		return
+	}
+	root := s.Root
+
+	docPlaceholder := lang.Text("Professional")
+	for _, d := range root.Doctors {
+		if d.ID == s.assignDocID {
+			docPlaceholder = lang.Text(d.Name)
+			break
+		}
+	}
+	docPicker := &selectsearch.SelectSearch{
+		Placeholder: docPlaceholder,
+		Search:      selectsearch.SearchAlways,
+		Options:     s.professionalOptions(),
+		OnSelect: func(id, _ string) {
+			s.assignDocID = id
+			if matched := s.matchCategoryForDoctor(id); matched != "" {
+				s.assignCatID = matched
+			}
+		},
 	}
 
+	catOpts := make([]selectsearch.SsOption, 0, len(root.Categories))
+	catPlaceholder := lang.Text("Specialty")
+	for _, c := range root.Categories {
+		catOpts = append(catOpts, selectsearch.SsOption{ID: c.ID, Label: c.Label})
+		if c.ID == s.assignCatID {
+			catPlaceholder = lang.Text(c.Label)
+		}
+	}
+	catPicker := &selectsearch.SelectSearch{
+		Placeholder: catPlaceholder,
+		Search:      selectsearch.SearchAlways,
+		Options:     catOpts,
+		OnSelect: func(id, _ string) {
+			s.assignCatID = id
+		},
+	}
+
+	s.assignGridNodes = dom.NewNodes(s.buildAssignGrid())
+
+	saveBtn := html.Button().Class(clsPrimary).Attr("type", "button").Text(lang.Translate("Save").String()).
+		OnClick(func(dom.Event) { s.submitAssign() })
+	cancelBtn := html.Button().Class(clsButton).Attr("type", "button").Text(lang.Translate("Cancel").String()).
+		OnClick(func(dom.Event) { s.assignModal.Close() })
+
+	body := html.Div().Class(clsPanel).Child(
+		html.Span().Class(clsField).Text(lang.Translate("Professional").String()),
+		docPicker,
+		html.Span().Class(clsField).Text(lang.Translate("Specialty").String()),
+		catPicker,
+		html.Span().Class(clsField).Text(lang.Translate("Schedule").String()),
+		html.Div().BindChildren(s.assignGridNodes),
+		html.Div().Class(clsActions).Child(cancelBtn, saveBtn),
+	)
+	s.assignNodes.Set([]*dom.Element{body})
+}
+
+func (s *Stage4Operacion) buildAssignGrid() *dom.Element {
+	root := s.Root
+	grid := html.Div().Class(clsAssignGrid)
+	for d := 1; d <= 6; d++ {
+		day := d
+		b := root.dayBlock(day)
+		if !b.IsOpen {
+			continue
+		}
+		row := html.Div().Class(clsAssignRow).Child(
+			html.Span().Class(clsItemName).Text(lang.Translate(string(dayOfWeekName(day))).String()),
+		)
+		if b.MorningEnd > b.MorningStart {
+			lbl := lang.Translate("Morning").String() + " (" + time.FormatMinutes(int(b.MorningStart)) + "–" + time.FormatMinutes(int(b.MorningEnd)) + ")"
+			btn := html.Button().Class(clsSegItem).Attr("type", "button").Text(lbl)
+			if s.assignSlots[day-1][0] {
+				btn.SetState(widget.Selected)
+			}
+			btn.OnClick(func(dom.Event) {
+				s.assignSlots[day-1][0] = !s.assignSlots[day-1][0]
+				s.assignGridNodes.Set([]*dom.Element{s.buildAssignGrid()})
+			})
+			row.Child(btn)
+		}
+		if b.AfternoonEnd > b.AfternoonStart {
+			lbl := lang.Translate("Afternoon").String() + " (" + time.FormatMinutes(int(b.AfternoonStart)) + "–" + time.FormatMinutes(int(b.AfternoonEnd)) + ")"
+			btn := html.Button().Class(clsSegItem).Attr("type", "button").Text(lbl)
+			if s.assignSlots[day-1][1] {
+				btn.SetState(widget.Selected)
+			}
+			btn.OnClick(func(dom.Event) {
+				s.assignSlots[day-1][1] = !s.assignSlots[day-1][1]
+				s.assignGridNodes.Set([]*dom.Element{s.buildAssignGrid()})
+			})
+			row.Child(btn)
+		}
+		grid.Child(row)
+	}
+	return grid
+}
+
+func (s *Stage4Operacion) submitAssign() {
+	root := s.Root
+	if s.assignDocID == "" {
+		root.notify(msgtype.Warning, lang.Translate("Select a professional").String())
+		return
+	}
+	if s.assignCatID == "" {
+		root.notify(msgtype.Warning, lang.Translate("Select a specialty").String())
+		return
+	}
+	var shifts []*roomlayout.RoomShift
+	for d := 1; d <= 6; d++ {
+		b := root.dayBlock(d)
+		if !b.IsOpen {
+			continue
+		}
+		if s.assignSlots[d-1][0] && b.MorningEnd > b.MorningStart {
+			shifts = append(shifts, &roomlayout.RoomShift{
+				RoomId:     s.assignRoomID,
+				CategoryId: s.assignCatID,
+				OccupantId: s.assignDocID,
+				DayOfWeek:  int64(d),
+				StartMin:   b.MorningStart,
+				EndMin:     b.MorningEnd,
+				IsActive:   true,
+			})
+		}
+		if s.assignSlots[d-1][1] && b.AfternoonEnd > b.AfternoonStart {
+			shifts = append(shifts, &roomlayout.RoomShift{
+				RoomId:     s.assignRoomID,
+				CategoryId: s.assignCatID,
+				OccupantId: s.assignDocID,
+				DayOfWeek:  int64(d),
+				StartMin:   b.AfternoonStart,
+				EndMin:     b.AfternoonEnd,
+				IsActive:   true,
+			})
+		}
+	}
+	if len(shifts) == 0 {
+		root.notify(msgtype.Warning, lang.Translate("Select at least one shift").String())
+		return
+	}
+	root.saveShifts(shifts, func() { s.assignModal.Close() })
+}
+
+// addOccupantDialog es el diálogo de «+ Agregar profesional»: muestra el alta del módulo dueño y, al guardar, se
+// cierra y el mapa relee a los profesionales. Sin Steps.NewOccupant no hay diálogo.
+func (s *Stage4Operacion) addOccupantDialog() *dom.Element {
+	root := s.Root
+	if root.newOccupant == nil {
+		return html.Div()
+	}
+	s.addOccupantNodes = dom.NewNodes()
+	s.addOccupant = &modaldialog.ModalDialog{
+		Title:   lang.Text("Add professional"),
+		Content: html.Div().BindChildren(s.addOccupantNodes),
+	}
+	return html.Div().Child(s.addOccupant)
+}
+
+// openAddOccupant abre el alta con un formulario limpio.
+func (s *Stage4Operacion) openAddOccupant() {
+	root := s.Root
+	s.addOccupantNodes.Set([]*dom.Element{root.newOccupant.Render(func(id, name string) {
+		s.addOccupant.Close()
+		root.reload()
+	})})
+	s.addOccupant.Open()
+}
+
+// professionalsPanel es el panel fijo de profesionales: un buscador que filtra por nombre o por área (selectsearch);
+// elegir a uno marca en el mapa los espacios donde trabaja. Es fijo (no se rearma) para que el buscador conserve lo
+// elegido; sus opciones se actualizan en cada rebuildAside.
+func (s *Stage4Operacion) professionalsPanel() *dom.Element {
+	if s.picker == nil {
+		s.picker = &selectsearch.SelectSearch{
+			Placeholder: "Professional or area",
+			Search:      selectsearch.SearchAlways,
+		}
+		s.picker.OnSelect = func(id, _ string) {
+			s.SelectedDoctorID = id
+			s.rerender()
+		}
+	}
+	s.picker.Options = s.professionalOptions()
+	s.pickerShown = true
+	panel := html.Div().Class(clsPanel).Child(
+		html.Span().Class(clsPanelTitle).Text(lang.Translate("Professionals").String()),
+		html.Span().Class(clsField).Text(lang.Translate("Touch one to filter the map").String()),
+		s.picker,
+		html.Button().Class(clsSmallButton).Attr("type", "button").Text("× "+lang.Translate("Clear filter").String()).
+			OnClick(func(dom.Event) {
+				s.SelectedDoctorID = ""
+				s.rerender()
+			}),
+	)
+	if s.Root.newOccupant != nil && s.addOccupant != nil {
+		panel.Child(html.Button().Class(clsPrimary).Attr("type", "button").Attr("name", buttonAddOccupant).
+			Text("+ " + lang.Translate("Add professional").String()).
+			OnClick(func(dom.Event) { s.openAddOccupant() }))
+	}
 	return panel
+}
+
+// professionalOptions son los profesionales para el buscador: nombre, y su área a la derecha (por ella también filtra).
+func (s *Stage4Operacion) professionalOptions() []selectsearch.SsOption {
+	opts := make([]selectsearch.SsOption, 0, len(s.Root.Doctors))
+	for _, d := range s.Root.Doctors {
+		opts = append(opts, selectsearch.SsOption{ID: d.ID, Label: d.Name, Description: d.Specialty})
+	}
+	return opts
 }
 
 func (s *Stage4Operacion) renderAlertsPanel() *dom.Element {
@@ -502,22 +693,29 @@ func (s *Stage4Operacion) renderAlertsPanel() *dom.Element {
 	return panel
 }
 
-func (s *Stage4Operacion) isRoomOccupied(roomID string, day int, startHour string) bool {
+// dayBlock es un bloque del día en minutos (mañana o tarde, roomlayout.Morning*/Afternoon*).
+type dayBlock struct{ start, end int64 }
+
+
+
+// shiftIn responde el turno semanal del espacio que se cruza con el bloque de ese día; vacío si está libre.
+func (s *Stage4Operacion) shiftIn(roomID string, day int, b dayBlock) (ShiftData, bool) {
 	for _, sh := range s.Root.Shifts {
-		if sh.RoomID == roomID && sh.DayOfWeek == day && sh.StartHour == startHour {
-			return true
+		if sh.RoomID == roomID && sh.DayOfWeek == day && sh.StartMin < b.end && sh.EndMin > b.start {
+			return sh, true
 		}
 	}
-	return false
+	return ShiftData{}, false
 }
 
-func (s *Stage4Operacion) getOccupantName(roomID string, day int, startHour string) string {
-	for _, sh := range s.Root.Shifts {
-		if sh.RoomID == roomID && sh.DayOfWeek == day && sh.StartHour == startHour {
-			return sh.OccupantLabel
-		}
-	}
-	return ""
+func (s *Stage4Operacion) isRoomOccupied(roomID string, day int, b dayBlock) bool {
+	_, ok := s.shiftIn(roomID, day, b)
+	return ok
+}
+
+func (s *Stage4Operacion) getOccupantName(roomID string, day int, b dayBlock) string {
+	sh, _ := s.shiftIn(roomID, day, b)
+	return sh.OccupantLabel
 }
 
 // dayOfWeekName es la clave en inglés del día; se muestra con lang.Translate.
@@ -538,4 +736,20 @@ func dayOfWeekName(d int) lang.Text {
 	default:
 		return "Sunday"
 	}
+}
+
+// buttonAddOccupant es el nombre del botón «+ Agregar profesional»: lo usa quien lo toca en una prueba de punta a punta.
+const (
+	buttonAddOccupant = "room-add-occupant"
+	buttonAssignShift = "room-assign-shift"
+)
+
+// worksIn responde si el ocupante tiene algún turno semanal en el espacio.
+func (s *Stage4Operacion) worksIn(roomID, occupantID string) bool {
+	for _, sh := range s.Root.Shifts {
+		if sh.RoomID == roomID && sh.OccupantID == occupantID {
+			return true
+		}
+	}
+	return false
 }

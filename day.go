@@ -207,10 +207,24 @@ type roomAux struct {
 	catLabels  string
 	eqLabels   string
 	catIDSlice []string
-	eqIDSlice  []string
 }
 
-func (m *Module) ListBoard(tenantID, categoryID, equipmentID string) ([]BoardRoom, error) {
+// roomArtifacts responde las etiquetas (códigos) de los artefactos del espacio y sus tipos, para el tablero.
+func (m *Module) roomArtifacts(tenantID, roomID string) (labels string, kinds []string, err error) {
+	arts, err := m.ListRoomArtifacts(tenantID, roomID)
+	if err != nil {
+		return "", nil, err
+	}
+	var codes []string
+	for _, a := range arts {
+		codes = append(codes, a.Code)
+		kinds = append(kinds, a.Kind)
+	}
+	return fmt.JoinSlice(codes, ", "), kinds, nil
+}
+
+// ListBoard es el tablero de espacios, opcionalmente solo los de una categoría o los que tienen un tipo de artefacto.
+func (m *Module) ListBoard(tenantID, categoryID, artifactKind string) ([]BoardRoom, error) {
 	if tenantID == "" {
 		return nil, ErrTenantRequired
 	}
@@ -247,22 +261,15 @@ func (m *Module) ListBoard(tenantID, categoryID, equipmentID string) ([]BoardRoo
 			catNames = append(catNames, findCategoryLabel(catOpts, rc.Key))
 		}
 
-		// Equipment
-		eqList, err := m.ListRoomEquipment(tenantID, r.Id)
+		eqLabels, kinds, err := m.roomArtifacts(tenantID, r.Id)
 		if err != nil {
 			return nil, err
-		}
-		var eqIDSlice []string
-		var eqNames []string
-		for _, eq := range eqList {
-			eqIDSlice = append(eqIDSlice, eq.Id)
-			eqNames = append(eqNames, eq.Name)
 		}
 
 		if categoryID != "" && !containsString(catIDSlice, categoryID) {
 			continue
 		}
-		if equipmentID != "" && !containsString(eqIDSlice, equipmentID) {
+		if artifactKind != "" && !containsString(kinds, artifactKind) {
 			continue
 		}
 
@@ -271,9 +278,8 @@ func (m *Module) ListBoard(tenantID, categoryID, equipmentID string) ([]BoardRoo
 			floorName:  f.Name,
 			floorPos:   f.Position,
 			catLabels:  fmt.JoinSlice(catNames, ", "),
-			eqLabels:   fmt.JoinSlice(eqNames, ", "),
+			eqLabels:   eqLabels,
 			catIDSlice: catIDSlice,
-			eqIDSlice:  eqIDSlice,
 		})
 	}
 
@@ -413,20 +419,16 @@ func (m *Module) FindFreeRooms(tenantID string, date time.Unix, startMin, endMin
 			continue
 		}
 
-		eqList, err := m.ListRoomEquipment(tenantID, r.Id)
+		eqLabels, _, err := m.roomArtifacts(tenantID, r.Id)
 		if err != nil {
 			return nil, err
-		}
-		var eqNames []string
-		for _, eq := range eqList {
-			eqNames = append(eqNames, eq.Name)
 		}
 
 		auxList = append(auxList, roomAux{
 			room:      r,
 			floorName: f.Name,
 			floorPos:  f.Position,
-			eqLabels:  fmt.JoinSlice(eqNames, ", "),
+			eqLabels:  eqLabels,
 		})
 	}
 

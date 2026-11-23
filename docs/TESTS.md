@@ -7,8 +7,6 @@
 | [TestFloor_DeleteWithRoomsRefused](../tests/rules_test.go) | Rechazo con ErrorConflict al intentar borrar un piso que contiene salas activas. |
 | [TestRoom_CodeIsUniquePerTenant](../tests/rules_test.go) | Rechazo con ErrorConflict al intentar crear o actualizar una sala con código duplicado en el tenant. |
 | [TestRoom_DeactivateIsAnUpdate](../tests/rules_test.go) | Desactivar una sala mediante actualización del campo is_active a false. |
-| [TestEquipment_DeleteRemovesItsLinks](../tests/rules_test.go) | Eliminar un equipamiento desvincula automáticamente sus enlaces con salas. |
-| [TestRoomEquipment_CompositeKey](../tests/rules_test.go) | Enlace sala-equipamiento con clave compuesta; creación idempotente y validación de existencia de sala. |
 | [TestRoomCategory_UnknownCategoryRejected](../tests/rules_test.go) | Rechazo con ErrorInvalid en category_id si la categoría no es entregada por la app. |
 | [TestRoomCategory_DeleteInUseRefused](../tests/rules_test.go) | Rechazo con ErrorConflict al borrar categoría vinculada a una sala con turnos activos. |
 | [TestRoomShift_ReadByRoom](../tests/rules_test.go) | Lectura de turnos filtrados por room_id retornando sólo los de la sala solicitada. |
@@ -41,8 +39,6 @@
 | [TestMap_AddFloorIsSaved](../tests/map_data_test.go) | Agregar piso desde el mapa persiste los datos correctamente. |
 | [TestMap_BadCellsAreAnError](../tests/map_data_test.go) | Celdas con formato inválido emiten notificación de error. |
 | [TestMap_GridNeverHidesWhatIsDrawn](../tests/map_data_test.go) | La cuadrícula se ajusta dinámicamente para no ocultar elementos dibujados. |
-| [TestEquipment_DeviceIdOptional](../tests/equipment_device_test.go) | El identificador de dispositivo de red es opcional al crear equipamiento. |
-| [TestEquipment_DeviceIdKept](../tests/equipment_device_test.go) | El identificador de dispositivo asignado se conserva en consultas posteriores. |
 | [TestErrorKinds](../tests/error_kinds_test.go) | Cada error de dominio implementa el tipo model.ErrorKind correspondiente (NotFound, Conflict, Invalid). |
 | [TestPresenterViewsCoverage](../tests/view_test.go) | Presentadores de lista exponen capacidades de consulta y mutación. |
 | [TestItemsDeclaredOnFields](../tests/view_test.go) | Declaración de ItemLabel e ItemDescription en campos del esquema. |
@@ -62,7 +58,6 @@
 | [TestFormWidgetsRegression](../tests/widgets_test.go) | Inicialización y configuración de widgets de entrada en formularios. |
 | [TestSeedLoad](../tests/seed_test.go) | Semillado carga datos de demostración con pisos, salas, equipos y turnos iniciales. |
 | [TestUICSS](../tests/ui_css_test.go) | Generación y compilación de reglas de estilo CSS para componentes visuales. |
-| [TestEquipmentCRUD](../tests/equipment_test.go) | Operaciones CRUD sobre catálogo de equipamiento y asignación a salas. |
 | [TestArea_RectangleIsOneEntry](../tests/area_test.go) | Codificación de área rectangular en formato compacto de celdas. |
 | [TestArea_LShapeRoundTrips](../tests/area_test.go) | Codificación y decodificación de área en forma de L. |
 | [TestArea_EmptyAndInvalid](../tests/area_test.go) | Rechazo de cadenas de área vacías o con formato corrupto. |
@@ -79,3 +74,12 @@
 | [TestLocalAt](../day_internal_test.go) | Cálculo de fecha y hora local para un instante Unix en la zona horaria del módulo. |
 | [TestMigrate_CreatesEveryTable](../migrate/migrate_test.go) | Creación de todas las tablas de persistencia requeridas por el módulo. |
 | [TestMigrate_NoCompilerIsAnError](../migrate/migrate_test.go) | Rechazo de ejecución de migración sin compilador DDL configurado. |
+| [TestMap_OpensInOperation](../tests/ui_start_test.go) | El mapa abre en «Operación», no en el paso 1 de 4 |
+
+| [TestUsesDevice_FromShiftAndArtifact](../tests/uses_device_test.go) | Quien tiene turno en un espacio usa el PC que está en ese espacio, y no el de otro |
+| [TestDeviceOption_ChooseTheNetworkDeviceOfAPC](../tests/device_option_test.go) | Al tocar un PC se ofrecen los equipos de red de la app y el artefacto guarda el elegido; sin lector, la lista está vacía |
+| [TestMap_EditingAnExistingRecordIsSaved](../tests/artifact_save_test.go) | Editar en el mapa algo que ya existe (un piso, un espacio, un equipo) se guarda; antes se rechazaba |
+| [TestMap_LoadsWeeklyShifts](../tests/map_data_test.go) | El mapa abre con los turnos semanales guardados de cada espacio |
+| [TestMap_SkipsDeactivatedRooms](../tests/map_data_test.go) | Un espacio quitado del mapa (desactivado) no se dibuja ni se cuenta |
+| [TestOccupantOption_CarriesTheArea](../tests/occupant_area_test.go) | La lista de profesionales trae el área de cada uno para filtrar; sin lector de áreas, vacía |
+| [TestDayBlocks_DefaultAndClinicHours](../tests/day_blocks_test.go) | Bloques mañana y tarde según horario de la clínica (HoursReader) y lectura crud de day_block_option (D9). |

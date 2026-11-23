@@ -24,12 +24,3 @@ func sortRoomsByCode(list []Room) {
 		}
 	}
 }
-
-// sortEquipmentByName ordena el equipamiento por nombre.
-func sortEquipmentByName(list []Equipment) {
-	for i := 1; i < len(list); i++ {
-		for j := i; j > 0 && list[j].Name < list[j-1].Name; j-- {
-			list[j], list[j-1] = list[j-1], list[j]
-		}
-	}
-}

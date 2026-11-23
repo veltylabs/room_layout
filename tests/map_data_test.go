@@ -106,3 +106,44 @@ func TestMap_GridNeverHidesWhatIsDrawn(t *testing.T) {
 		t.Fatalf("notices: %v, want one warning", notices.types)
 	}
 }
+
+// El mapa abre con los turnos semanales guardados: son los que llenan la semana de cada espacio (antes la pantalla
+// vivía con turnos solo en memoria y no leía ninguno).
+func TestMap_LoadsWeeklyShifts(t *testing.T) {
+	env := newTestEnv("tenantA")
+	r := roomOf(t, env, "B2")
+	if err := env.mod.SetRoomCategories("tenantA", r.Id, []string{"cat1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.mod.SaveShift("tenantA", roomlayout.RoomShiftForm{RoomId: r.Id, CategoryId: "cat1", OccupantId: "occ1", DayOfWeek: roomlayout.WeekdayMonday, Start: "09:00", End: "13:00"}); err != nil {
+		t.Fatal(err)
+	}
+	m := ui.NewMap(view.NewRecords().Caller(crud.LoopbackActingAs(nil, "u1", env.mod)))
+	m.Init(nil)
+	if len(m.Shifts) != 1 || m.Shifts[0].RoomID != r.Id || m.Shifts[0].DayOfWeek != 1 || m.Shifts[0].StartMin != roomlayout.MorningStartMin {
+		t.Fatalf("map shifts: %+v, want Monday morning in B2", m.Shifts)
+	}
+}
+
+// Un espacio quitado del mapa (desactivado) no se dibuja ni se cuenta: antes seguía en la lista de «Espacios».
+func TestMap_SkipsDeactivatedRooms(t *testing.T) {
+	env := newTestEnv("tenantA")
+	f, err := env.mod.SaveFloor(roomlayout.Floor{TenantId: "tenantA", Name: "Piso 1", Position: 1, Cols: 10, Rows: 8, HabitableCells: "1,1,4,4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []string{"B1", "B2"} {
+		if _, err := env.mod.SaveRoom(roomlayout.Room{TenantId: "tenantA", FloorId: f.Id, Code: code, Name: code, RoomType: "box", Cells: "1,1,1,1", IsActive: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rooms, _ := env.mod.ListRooms("tenantA", false)
+	if err := env.mod.DeactivateRoom("tenantA", rooms[1].Id); err != nil {
+		t.Fatal(err)
+	}
+	m := ui.NewMap(view.NewRecords().Caller(crud.LoopbackActingAs(nil, "u1", env.mod)))
+	m.Init(nil)
+	if len(m.Rooms) != 1 {
+		t.Fatalf("map rooms: %+v, want only the active one", m.Rooms)
+	}
+}

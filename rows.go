@@ -53,8 +53,6 @@ func keyOf(r model.Model) string {
 		return row.Id
 	case *RoomArtifact:
 		return row.Id
-	case *Equipment:
-		return row.Id
 	case *RoomShift:
 		return row.Id
 	}

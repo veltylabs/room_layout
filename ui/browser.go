@@ -2,72 +2,52 @@ package ui
 
 import (
 	roomlayout "github.com/veltylabs/room_layout"
+	"webtyp.com/dom"
 	"webtyp.com/lang"
 	"webtyp.com/model"
 	"webtyp.com/view"
 )
 
 const (
-	descSpaces    lang.Text = "Physical spaces, room arrangements and clinical equipment."
-	descRooms     lang.Text = "Rooms, consultations and procedure spaces."
-	descFloors    lang.Text = "Building levels and architectural floors."
-	descEquipment lang.Text = "Clinical and operational equipment allocated to spaces."
-	descMap       lang.Text = "The floor plan of each level: draw its usable area, its rooms and where each piece of equipment is. Every change is saved at once."
+	descOccupancy lang.Text = "Who uses each room and when: place people in their rooms on the floor plans and see how full each one is. «Configure map» draws the floors, rooms and equipment."
 
-	labelRooms     lang.Text = "Rooms"
-	labelFloors    lang.Text = "Floors"
-	labelEquipment lang.Text = "Equipment"
-	labelMap       lang.Text = "Map"
+	labelOccupancy lang.Text = "Occupancy"
 )
 
-// Íconos de cada pantalla (geometría en svg.go).
-const (
-	iconMap       = ID + "_map"
-	iconRoom      = ID + "_room"
-	iconFloor     = ID + "_floor"
-	iconEquipment = ID + "_equipment"
-)
+// OccupancyID es la identidad de la única pantalla de este módulo, para que la app la ponga en su menú. Pisos,
+// espacios y equipamiento no tienen pantalla propia: se crean, nombran y ubican en el mismo mapa («Configurar mapa»).
+//
+// Ejemplo: Screens: []string{roomsui.OccupancyID}
+const OccupancyID = ID + ".occupancy"
+
+// iconMap es el ícono de la pantalla (geometría en svg.go).
+const iconMap = ID + "_map"
+
+// OccupantForm es el alta de un ocupante desde el mapa («+ Agregar profesional»). Este módulo no conoce al personal;
+// la app lo implementa con la pantalla del módulo dueño (staff_manager: staffui.NewProfessionalForm) y lo pasa en
+// Steps. saved recibe el id y el nombre del ocupante guardado.
+type OccupantForm interface {
+	Render(saved func(id, name string)) *dom.Element
+}
+
+// Steps son las piezas de otros módulos que usa el mapa. NewOccupant puede faltar: sin él no se ofrece agregar
+// ocupantes desde el mapa.
+type Steps struct {
+	NewOccupant OccupantForm
+}
 
 // Screens declara las pantallas que este módulo ofrece al menú de la app.
-func Screens(d view.BrowserDeps) []view.Screen {
-	caller := d.Caller
-	return []view.Screen{
-		{
-			ID:    ID,
-			Label: lang.Text(DefaultLabel),
-			Icon:  ID,
-			Help:  descSpaces,
-			Children: []view.Screen{
-				{
-					ID:         ID + ".map",
-					Label:      labelMap,
-					Icon:       iconMap,
-					Help:       descMap,
-					Permission: model.ResourceOf(&roomlayout.FloorModel),
-					Component:  NewMap(caller),
-				},
-				{
-					ID:         ID + ".rooms",
-					Label:      labelRooms,
-					Icon:       iconRoom,
-					Permission: model.ResourceOf(&roomlayout.RoomModel),
-					Presenter:  roomlayout.NewRoomView(caller, view.WithDescription(descRooms)),
-				},
-				{
-					ID:         ID + ".floors",
-					Label:      labelFloors,
-					Icon:       iconFloor,
-					Permission: model.ResourceOf(&roomlayout.FloorModel),
-					Presenter:  roomlayout.NewFloorView(caller, view.WithDescription(descFloors)),
-				},
-				{
-					ID:         ID + ".equipment",
-					Label:      labelEquipment,
-					Icon:       iconEquipment,
-					Permission: model.ResourceOf(&roomlayout.EquipmentModel),
-					Presenter:  roomlayout.NewEquipmentView(caller, view.WithDescription(descEquipment)),
-				},
-			},
-		},
-	}
+//
+// Ejemplo: roomsui.Screens(d, roomsui.Steps{NewOccupant: staffui.NewProfessionalForm(d)})
+func Screens(d view.BrowserDeps, steps Steps) []view.Screen {
+	occupancy := NewMap(d.Caller)
+	occupancy.newOccupant = steps.NewOccupant
+	return []view.Screen{{
+		ID:         OccupancyID,
+		Label:      labelOccupancy,
+		Icon:       iconMap,
+		Help:       descOccupancy,
+		Permission: model.ResourceOf(&roomlayout.FloorModel),
+		Main:       occupancy,
+	}}
 }

@@ -9,14 +9,16 @@ import (
 )
 
 type Deps struct {
-	IDs        model.IDGenerator // requerido
-	Categories CategoryReader    // requerido
-	Occupants  OccupantReader    // requerido
-	TenantID   string            // requerido
-	Zone       time.Zone         // requerido
-	Hours      HoursReader       // opcional
-	Publisher  events.Publisher  // opcional
-	Clock      func() time.Nano  // opcional
+	IDs        model.IDGenerator  // requerido
+	Categories CategoryReader     // requerido
+	Occupants  OccupantReader     // requerido
+	TenantID   string             // requerido
+	Zone       time.Zone          // requerido
+	Hours      HoursReader        // opcional
+	Devices    DeviceReader       // opcional: sin él, un PC del mapa no se puede vincular a su equipo de red
+	Areas      OccupantAreaReader // opcional: el área de cada ocupante, para filtrar la lista de profesionales
+	Publisher  events.Publisher   // opcional
+	Clock      func() time.Nano   // opcional
 }
 
 type Module struct {

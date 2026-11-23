@@ -30,6 +30,16 @@
       "Etage hinzufügen",
       "Добавить этаж"
     ],
+    "Add professional": [
+      "Agregar profesional",
+      "添加专业人员",
+      "पेशेवर जोड़ें",
+      "إضافة مختص",
+      "Adicionar profissional",
+      "Ajouter un professionnel",
+      "Fachkraft hinzufügen",
+      "Добавить специалиста"
+    ],
     "Add row": [
       "Agregar fila",
       "添加行",
@@ -90,6 +100,26 @@
       "Einer Fachkraft eine Schicht zuweisen",
       "Назначить смену специалисту"
     ],
+    "Assign professional": [
+      "Asignar profesional",
+      "分配专业人员",
+      "पेशेवर सौंपें",
+      "تعيين مختص",
+      "Atribuir profissional",
+      "Attribuer un professionnel",
+      "Fachkraft zuweisen",
+      "Назначить специалиста"
+    ],
+    "Bottom": [
+      "Abajo",
+      "底部",
+      "नीचे",
+      "أسفل",
+      "Base",
+      "Bas",
+      "Unten",
+      "Снизу"
+    ],
     "Building grid": [
       "Cuadrícula del edificio",
       "建筑网格",
@@ -120,6 +150,36 @@
       "Abbrechen",
       "Отмена"
     ],
+    "Cannot shrink: equipment is on that edge": [
+      "No se puede achicar: hay un equipo en ese borde",
+      "无法缩小：该边缘有设备",
+      "छोटा नहीं कर सकते: उस किनारे पर एक उपकरण है",
+      "لا يمكن التصغير: يوجد جهاز على تلك الحافة",
+      "Não é possível reduzir: há um equipamento nessa borda",
+      "Impossible de réduire : un équipement se trouve sur ce bord",
+      "Verkleinern nicht möglich: ein Gerät liegt an diesem Rand",
+      "Нельзя уменьшить: у этого края есть оборудование"
+    ],
+    "Cannot shrink: floor plan is drawn on that edge": [
+      "No se puede achicar: hay planta dibujada en ese borde",
+      "无法缩小：该边缘已绘制平面",
+      "छोटा नहीं कर सकते: उस किनारे पर तल बना है",
+      "لا يمكن التصغير: توجد خريطة مرسومة على تلك الحافة",
+      "Não é possível reduzir: há planta desenhada nessa borda",
+      "Impossible de réduire : le plan est dessiné sur ce bord",
+      "Verkleinern nicht möglich: Grundriss ist an diesem Rand gezeichnet",
+      "Нельзя уменьшить: у этого края нарисован план"
+    ],
+    "Cannot shrink: space is on that edge": [
+      "No se puede achicar: hay un espacio en ese borde",
+      "无法缩小：该边缘有空间",
+      "छोटा नहीं कर सकते: उस किनारे पर एक स्थान है",
+      "لا يمكن التصغير: توجد مساحة على تلك الحافة",
+      "Não é possível reduzir: há um espaço nessa borda",
+      "Impossible de réduire : un espace se trouve sur ce bord",
+      "Verkleinern nicht möglich: ein Raum liegt an diesem Rand",
+      "Нельзя уменьшить: у этого края есть пространство"
+    ],
     "Choose the floor, name the space and mark its cells. A cell already used by another space cannot be marked.": [
       "Elige el piso, nombra el espacio y marca sus celdas. Una celda que ya usa otro espacio no se puede marcar.",
       "选择楼层，为空间命名并标记其单元格。已被其他空间使用的单元格无法标记。",
@@ -139,6 +199,26 @@
       "Effacer",
       "Leeren",
       "Очистить"
+    ],
+    "Clear filter": [
+      "Quitar filtro",
+      "清除筛选",
+      "फ़िल्टर हटाएँ",
+      "إزالة التصفية",
+      "Limpar filtro",
+      "Effacer le filtre",
+      "Filter entfernen",
+      "Сбросить фильтр"
+    ],
+    "Clear selection": [
+      "Limpiar selección",
+      "清除选择",
+      "चयन साफ़ करें",
+      "مسح التحديد",
+      "Limpar seleção",
+      "Effacer la sélection",
+      "Auswahl aufheben",
+      "Снять выделение"
     ],
     "Clinical": [
       "Clínico",
@@ -169,6 +249,16 @@
       "Fournitures cliniques",
       "Klinisches Material",
       "Клинические расходные материалы"
+    ],
+    "Code": [
+      "Código",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
     ],
     "Columns": [
       "Columnas",
@@ -220,6 +310,16 @@
       "Aktueller Belegender",
       "Текущий занимающий"
     ],
+    "Delete": [
+      "Eliminar",
+      "删除",
+      "हटाएँ",
+      "حذف",
+      "Excluir",
+      "Supprimer",
+      "Löschen",
+      "Удалить"
+    ],
     "Dental chair": [
       "Sillón dental",
       "牙科椅",
@@ -239,6 +339,36 @@
       "Appareil",
       "Gerät",
       "Устройство"
+    ],
+    "Drag a rectangle around spaces to select and move them together.": [
+      "Arrastra un recuadro sobre varios espacios para seleccionarlos y moverlos juntos.",
+      "拖动方框选中多个空间并一起移动。",
+      "कई स्थानों को चुनने और एक साथ ले जाने के लिए उनके चारों ओर एक आयत खींचें।",
+      "اسحب مستطيلاً حول المساحات لتحديدها ونقلها معاً.",
+      "Arraste um retângulo ao redor dos espaços para selecioná-los e movê-los juntos.",
+      "Tracez un rectangle autour des espaces pour les sélectionner et les déplacer ensemble.",
+      "Ziehen Sie ein Rechteck um Räume, um sie gemeinsam auszuwählen und zu verschieben.",
+      "Обведите несколько пространств прямоугольником, чтобы выбрать и переместить их вместе."
+    ],
+    "Drag any selected space to move them together.": [
+      "Arrastra cualquiera de los espacios seleccionados para moverlos juntos.",
+      "拖动任意已选空间即可一起移动。",
+      "सभी को एक साथ ले जाने के लिए किसी भी चुने गए स्थान को खींचें।",
+      "اسحب أي مساحة محددة لنقلها معاً.",
+      "Arraste qualquer espaço selecionado para movê-los juntos.",
+      "Faites glisser un espace sélectionné pour les déplacer ensemble.",
+      "Ziehen Sie einen ausgewählten Raum, um alle gemeinsam zu verschieben.",
+      "Перетащите любое выбранное пространство, чтобы переместить их вместе."
+    ],
+    "Draw": [
+      "Dibujar",
+      "绘制",
+      "बनाएं",
+      "رسم",
+      "Desenhar",
+      "Dessiner",
+      "Zeichnen",
+      "Рисовать"
     ],
     "Draw a space on the floor plan: it is saved when you lift your finger. Drawing next to the selected space makes it bigger; drawing elsewhere starts a new one. Touch a space to select it.": [
       "Dibuja un espacio en la planta: se guarda al levantar el dedo. Dibujar junto al espacio seleccionado lo agranda; dibujar en otro lugar empieza uno nuevo. Toca un espacio para seleccionarlo.",
@@ -330,6 +460,16 @@
       "Etage",
       "Этаж"
     ],
+    "Floor name": [
+      "Nombre del piso",
+      "楼层名称",
+      "मंज़िल का नाम",
+      "اسم الطابق",
+      "Nome do piso",
+      "Nom de l'étage",
+      "Etagenname",
+      "Название этажа"
+    ],
     "Floor plan": [
       "Planta",
       "平面图",
@@ -370,6 +510,16 @@
       "Freitag",
       "Пятница"
     ],
+    "Functioning": [
+      "Funcionamiento",
+      "运行状态",
+      "कार्यस्थिति",
+      "حالة التشغيل",
+      "Funcionamento",
+      "Fonctionnement",
+      "Funktionsstatus",
+      "Работоспособность"
+    ],
     "Gastroscope": [
       "Gastroscopio",
       "胃镜",
@@ -379,6 +529,16 @@
       "Gastroscope (appareil)",
       "Gastroskop",
       "Гастроскоп"
+    ],
+    "Left": [
+      "Izquierda",
+      "左侧",
+      "बाएं",
+      "يسار",
+      "Esquerda",
+      "Gauche",
+      "Links",
+      "Слева"
     ],
     "Location": [
       "Ubicación",
@@ -450,6 +610,16 @@
       "Regelmäßige Prüfung nötig",
       "Требуется периодическая проверка"
     ],
+    "Network device": [
+      "Equipo de red",
+      "网络设备",
+      "नेटवर्क उपकरण",
+      "جهاز الشبكة",
+      "Equipamento de rede",
+      "Équipement réseau",
+      "Netzwerkgerät",
+      "Сетевое устройство"
+    ],
     "New space": [
       "Nuevo espacio",
       "新空间",
@@ -499,6 +669,16 @@
       "Normal (ok)",
       "Normal (ok)",
       "Норма"
+    ],
+    "Not linked": [
+      "Sin vincular",
+      "未关联",
+      "जुड़ा नहीं",
+      "غير مرتبط",
+      "Não vinculado",
+      "Non lié",
+      "Nicht verknüpft",
+      "Не привязано"
     ],
     "Now": [
       "Ahora",
@@ -570,6 +750,16 @@
       "Planen",
       "План"
     ],
+    "Position": [
+      "Posición",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
     "Printer": [
       "Impresora",
       "打印机",
@@ -579,6 +769,26 @@
       "Imprimante",
       "Drucker",
       "Принтер"
+    ],
+    "Professional": [
+      "Profesional",
+      "专业人员",
+      "पेशेवर",
+      "المختص",
+      "Profissional",
+      "Professionnel",
+      "Fachkraft",
+      "Специалист"
+    ],
+    "Professional or area": [
+      "Profesional o área",
+      "专业人员或领域",
+      "पेशेवर या क्षेत्र",
+      "مختص أو مجال",
+      "Profissional ou área",
+      "Professionnel ou domaine",
+      "Fachkraft oder Bereich",
+      "Специалист или область"
     ],
     "Professionals": [
       "Profesionales",
@@ -619,6 +829,16 @@
       "Retirer une ligne",
       "Zeile entfernen",
       "Убрать строку"
+    ],
+    "Right": [
+      "Derecha",
+      "右侧",
+      "दाएं",
+      "يمين",
+      "Direita",
+      "Droite",
+      "Rechts",
+      "Справа"
     ],
     "Rooms": [
       "Boxes",
@@ -670,6 +890,16 @@
       "Samstag",
       "Суббота"
     ],
+    "Save": [
+      "Guardar",
+      "保存",
+      "सहेजें",
+      "حفظ",
+      "Salvar",
+      "Enregistrer",
+      "Speichern",
+      "Сохранить"
+    ],
     "Save space": [
       "Guardar espacio",
       "保存空间",
@@ -690,15 +920,65 @@
       "Gespeichert",
       "Сохранено"
     ],
-    "Search professional": [
-      "Buscar profesional",
-      "搜索专业人员",
-      "पेशेवर खोजें",
-      "البحث عن مختص",
-      "Buscar profissional",
-      "Chercher un professionnel",
-      "Fachkraft suchen",
-      "Найти специалиста"
+    "Schedule": [
+      "Horario",
+      "排班",
+      "समय-सारणी",
+      "الجدول",
+      "Horário",
+      "Horaire",
+      "Zeitplan",
+      "Расписание"
+    ],
+    "Select": [
+      "Seleccionar",
+      "选择",
+      "चुनें",
+      "تحديد",
+      "Selecionar",
+      "Sélectionner",
+      "Auswählen",
+      "Выбрать"
+    ],
+    "Select a professional": [
+      "Elige un profesional",
+      "请选择专业人员",
+      "एक पेशेवर चुनें",
+      "اختر مختصاً",
+      "Selecione um profissional",
+      "Sélectionnez un professionnel",
+      "Wählen Sie eine Fachkraft",
+      "Выберите специалиста"
+    ],
+    "Select a specialty": [
+      "Elige una especialidad",
+      "请选择专业领域",
+      "एक विशेषज्ञता चुनें",
+      "اختر تخصصاً",
+      "Selecione uma especialidade",
+      "Sélectionnez une spécialité",
+      "Wählen Sie eine Fachrichtung",
+      "Выберите специальность"
+    ],
+    "Select at least one shift": [
+      "Marca al menos un bloque",
+      "请至少选择一个班次",
+      "कम से कम एक शिफ्ट चुनें",
+      "اختر فترة واحدة على الأقل",
+      "Selecione pelo menos um turno",
+      "Sélectionnez au moins un créneau",
+      "Wählen Sie mindestens eine Schicht",
+      "Выберите хотя бы одну смену"
+    ],
+    "Select spaces": [
+      "Seleccionar espacios",
+      "选择空间",
+      "स्थान चुनें",
+      "تحديد المساحات",
+      "Selecionar espaços",
+      "Sélectionner des espaces",
+      "Räume auswählen",
+      "Выбрать пространства"
     ],
     "Selected equipment": [
       "Equipo seleccionado",
@@ -749,6 +1029,16 @@
       "Espaces",
       "Räume (Bereiche)",
       "Помещения"
+    ],
+    "Specialty": [
+      "Especialidad",
+      "专业领域",
+      "विशेषज्ञता",
+      "التخصص",
+      "Especialidade",
+      "Spécialité",
+      "Fachrichtung",
+      "Специальность"
     ],
     "Status": [
       "Estado",
@@ -820,6 +1110,16 @@
       "Das Raster darf nicht kleiner sein als das bereits Gezeichnete",
       "Сетка не может быть меньше уже нарисованного"
     ],
+    "The name shown on the map; change it and it is saved.": [
+      "El nombre que se ve en el mapa; al cambiarlo se guarda.",
+      "地图上显示的名称；修改后即保存。",
+      "नक्शे पर दिखने वाला नाम; बदलते ही सहेज लिया जाता है।",
+      "الاسم الظاهر على الخريطة؛ يُحفظ عند تغييره.",
+      "O nome mostrado no mapa; ao mudá-lo, é salvo.",
+      "Le nom affiché sur la carte ; il est enregistré dès qu'on le modifie.",
+      "Der auf der Karte angezeigte Name; wird beim Ändern gespeichert.",
+      "Название на карте; сохраняется при изменении."
+    ],
     "Thursday": [
       "Jueves",
       "星期四",
@@ -829,6 +1129,16 @@
       "Jeudi",
       "Donnerstag",
       "Четверг"
+    ],
+    "Top": [
+      "Arriba",
+      "顶部",
+      "ऊपर",
+      "أعلى",
+      "Topo",
+      "Haut",
+      "Oben",
+      "Сверху"
     ],
     "Touch a free cell inside a room to place it": [
       "Toca una celda libre dentro de un box para ubicarlo",
@@ -840,6 +1150,26 @@
       "Eine freie Zelle in einem Raum antippen, um es zu platzieren",
       "Коснитесь свободной ячейки внутри кабинета, чтобы разместить его"
     ],
+    "Touch a space to move or edit it. Drag on free cells to create a new space.": [
+      "Toca un espacio para moverlo o editarlo. Arrastra en celdas libres para crear un espacio nuevo.",
+      "点击空间以移动或编辑。在空白单元格上拖动可创建新空间。",
+      "किसी स्थान को स्थानांतरित या संपादित करने के लिए उसे स्पर्श करें। नया स्थान बनाने के लिए खाली कक्षों पर खींचें।",
+      "المس مساحة لنقلها أو تعديلها. اسحب على الخلايا الفارغة لإنشاء مساحة جديدة.",
+      "Toque num espaço para mover ou editar. Arraste em células livres para criar um novo espaço.",
+      "Touchez un espace pour le déplacer ou le modifier. Faites glisser sur des cellules libres pour créer un nouvel espace.",
+      "Tippen Sie auf einen Raum zum Verschieben oder Bearbeiten. Ziehen Sie über freie Zellen, um einen neuen Raum zu erstellen.",
+      "Нажмите на пространство для перемещения или редактирования. Проведите по свободным ячейкам, чтобы создать новое пространство."
+    ],
+    "Touch a space to select or drag it to move. Drag on free cells to draw or extend a space.": [
+      "Toca un espacio para seleccionarlo o arrástralo para moverlo. Arrastra en celdas libres para crear o agrandar un espacio.",
+      "点击空间可选择或拖动移动。在空白单元格上拖动可创建或扩展空间。",
+      "चुनने या स्थानांतरित करने के लिए किसी स्थान को स्पर्श करें या खींचें। स्थान बनाने या बढ़ाने के लिए खाली कक्षों पर खींचें।",
+      "المس مساحة لتحديدها أو اسحبها لنقلها. اسحب على الخلايا الفارغة لإنشاء مساحة أو توسيعها.",
+      "Toque num espaço para selecionar ou arraste para mover. Arraste em células livres para criar ou ampliar um espaço.",
+      "Touchez un espace pour le sélectionner ou faites-le glisser pour le déplacer. Faites glisser sur des cellules libres pour créer ou agrandir un espace.",
+      "Tippen Sie auf einen Raum zum Auswählen oder ziehen Sie ihn zum Verschieben. Ziehen Sie über freie Zellen, um einen Raum zu zeichnen oder zu erweitern.",
+      "Нажмите на пространство для выбора или перетащите для перемещения. Проведите по свободным ячейкам, чтобы создать или расширить пространство."
+    ],
     "Touch an item to place it on the map": [
       "Toca un elemento para ubicarlo en el mapa",
       "点击项目将其放到地图上",
@@ -849,6 +1179,16 @@
       "Touchez un élément pour le placer sur le plan",
       "Ein Element antippen, um es auf dem Plan zu platzieren",
       "Коснитесь элемента, чтобы разместить его на карте"
+    ],
+    "Touch one to filter the map": [
+      "Toca uno para filtrar el mapa",
+      "点击一位以筛选地图",
+      "नक्शा छाँटने के लिए किसी एक को छुएँ",
+      "المس أحدهم لتصفية الخريطة",
+      "Toque em um para filtrar o mapa",
+      "Touchez-en un pour filtrer la carte",
+      "Tippen Sie auf eine Person, um die Karte zu filtern",
+      "Коснитесь одного, чтобы отфильтровать карту"
     ],
     "Touch or drag over the grid to mark or clear usable cells.": [
       "Toca o arrastra sobre la cuadrícula para marcar o quitar celdas útiles.",
@@ -929,6 +1269,16 @@
       "Planning hebdomadaire de cette salle",
       "Wochenplan dieses Raums",
       "Недельное расписание кабинета"
+    ],
+    "Who uses each room and when: place people in their rooms on the floor plans and see how full each one is. «Configure map» draws the floors, rooms and equipment.": [
+      "Quién usa cada espacio y cuándo: ubica a las personas en sus espacios sobre las plantas y mira cuánto se ocupa cada uno. «Configurar mapa» dibuja los pisos, espacios y equipos.",
+      "谁在何时使用每个房间：在平面图上把人员安排到房间，并查看每个房间的占用情况。「配置地图」用于绘制楼层、房间和设备。",
+      "कौन किस कमरे का कब उपयोग करता है: लोगों को नक्शे पर उनके कमरों में रखें और देखें कि हर कमरा कितना भरा है। «मानचित्र कॉन्फ़िगर करें» मंज़िलें, कमरे और उपकरण बनाता है।",
+      "من يستخدم كل غرفة ومتى: ضع الأشخاص في غرفهم على المخططات وشاهد مدى إشغال كل غرفة. «تهيئة الخريطة» ترسم الطوابق والغرف والمعدات.",
+      "Quem usa cada espaço e quando: coloque as pessoas nos seus espaços sobre as plantas e veja quanto cada um está ocupado. «Configurar mapa» desenha os pisos, espaços e equipamentos.",
+      "Qui utilise chaque salle et quand : placez les personnes dans leurs salles sur les plans et voyez le taux d'occupation de chacune. « Configurer la carte » dessine les étages, les salles et les équipements.",
+      "Wer welchen Raum wann nutzt: Personen auf den Grundrissen ihren Räumen zuordnen und sehen, wie ausgelastet jeder ist. „Karte konfigurieren“ zeichnet Etagen, Räume und Geräte.",
+      "Кто и когда использует каждое помещение: разместите людей в их помещениях на планах и посмотрите загрузку каждого. «Настроить карту» рисует этажи, помещения и оборудование."
     ],
     "alerts": [
       "alertas",
@@ -1069,6 +1419,16 @@
       "ID de l'appareil",
       "Geräte-ID",
       "ID устройства"
+    ],
+    "e.g. Floor 1 · Reception": [
+      "ej. Piso 1 · Recepción",
+      "例如 1楼 · 接待处",
+      "जैसे मंज़िल 1 · रिसेप्शन",
+      "مثال: الطابق 1 · الاستقبال",
+      "ex. Piso 1 · Recepção",
+      "ex. Étage 1 · Accueil",
+      "z. B. Etage 1 · Empfang",
+      "напр. Этаж 1 · Регистратура"
     ],
     "end": [
       "fin",
@@ -1400,6 +1760,16 @@
       "Zeilen",
       "строки"
     ],
+    "selected spaces": [
+      "espacios seleccionados",
+      "个已选空间",
+      "चुने गए स्थान",
+      "مساحات محددة",
+      "espaços selecionados",
+      "espaces sélectionnés",
+      "ausgewählte Räume",
+      "выбранных пространств"
+    ],
     "shift id": [
       "id de turno",
       "班次 ID",
@@ -1530,55 +1900,35 @@
       "nutzbare Zellen",
       "полезных ячеек"
     ],
-    "Code": [
-      "Código",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      ""
+    "Move": [
+      "Mover",
+      "移动",
+      "ले जाएं",
+      "نقل",
+      "Mover",
+      "Déplacer",
+      "Verschieben",
+      "Переместить"
     ],
-    "Name": [
-      "Nombre",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      ""
+    "Edit cells": [
+      "Editar celdas",
+      "编辑单元格",
+      "कक्ष संपादित करें",
+      "تعديل الخلايا",
+      "Editar células",
+      "Modifier les cellules",
+      "Zellen bearbeiten",
+      "Редактировать ячейки"
     ],
-    "Notes": [
-      "Notas",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      ""
-    ],
-    "Active": [
-      "Activo",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      ""
-    ],
-    "Position": [
-      "Posición",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      ""
+    "Select multiple": [
+      "Seleccionar varios",
+      "多选",
+      "एकाधिक चुनें",
+      "تحديد متعدد",
+      "Selecionar vários",
+      "Sélection multiple",
+      "Mehrfachauswahl",
+      "Выбрать несколько"
     ]
   }
 }

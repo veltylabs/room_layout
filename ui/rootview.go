@@ -6,6 +6,7 @@ import (
 	"webtyp.com/fmt"
 	"webtyp.com/html"
 	"webtyp.com/lang"
+	"webtyp.com/layout"
 	"webtyp.com/model"
 	"webtyp.com/router"
 	"webtyp.com/view"
@@ -34,22 +35,29 @@ type RootView struct {
 	caller router.Caller
 	ids    model.IDGenerator
 
-	ActiveStage    int // 0=Planta, 1=Espacios, 2=Artefactos, 3=Operación
+	ActiveStage    int // StagePlan … StageOperation
 	ActiveStageSig *dom.SignalString
+	stages         *layout.Deck // monta solo la etapa activa (layout.NewStepDeck)
 	ActiveFloor    int
 
 	verCount int
 	VerSig   *dom.SignalString
 	notifier view.Notifier // los avisos de la plataforma: «Guardado» o el error al leer o guardar
 
+	newOccupant OccupantForm // alta de ocupantes desde el mapa (Steps.NewOccupant); nil = no se ofrece
+
 	Cols int
 	Rows int
 
 	Floors    []FloorData
 	Rooms     []RoomData
+	usedCodes []string // todos los códigos de espacios (activos y desactivados) para evitar 409
 	Artifacts []ArtifactData
 	Shifts    []ShiftData
 	Doctors   []DoctorData
+	Devices   []DeviceData // equipos de red para vincular un PC (device_option)
+	Categories []CategoryData // especialidades del catálogo (category_option, D8)
+	DayBlocks  []DayBlockData // bloques mañana/tarde del horario de la clínica (day_block_option, D9)
 
 	stage1 *Stage1Planta
 	stage2 *Stage2Espacios
@@ -57,12 +65,23 @@ type RootView struct {
 	stage4 *Stage4Operacion
 }
 
+// Etapas del mapa, en el orden del indicador de pasos. El mapa abre en StageOperation (NewMap).
+const (
+	StagePlan      = 0 // dibujar la planta
+	StageSpaces    = 1 // marcar los boxes
+	StageEquipment = 2 // ubicar los equipos
+	StageOperation = 3 // asignar profesionales y ver la ocupación
+)
+
 func (r *RootView) WidgetName() widget.Name { return NameRoomMap }
 func (r *RootView) WidgetKind() widget.Kind { return widget.Tabs }
 
 func (r *RootView) Init(_ dom.Ctx) {
 	if r.ActiveStageSig == nil {
 		r.ActiveStageSig = dom.NewString(fmt.Sprint(r.ActiveStage))
+	}
+	if r.stages == nil {
+		r.stages = layout.NewStepDeck(r.ActiveStageSig)
 	}
 	if r.VerSig == nil {
 		r.VerSig = dom.NewString("0")
@@ -78,16 +97,19 @@ func (r *RootView) GoToStage(idx int) {
 	if idx < 0 {
 		idx = 0
 	}
-	if idx > 3 {
-		idx = 3
+	if idx > StageOperation {
+		idx = StageOperation
 	}
 	r.ActiveStage = idx
-	if r.ActiveStageSig != nil {
-		r.ActiveStageSig.Set(fmt.Sprint(idx))
+	if r.stages != nil {
+		r.stages.Open(fmt.Sprint(idx))
 	}
 	r.Refresh()
 }
 
+// Refresh avisa que cambiaron los datos: las celdas que escuchan VerSig se repintan, y el panel lateral de la etapa
+// activa se vuelve a armar. Es fino a propósito: «Espacios» lo llama en cada celda que se pinta al arrastrar, y
+// redibujar la etapa entera ahí rehacía las celdas bajo el puntero y congelaba la pantalla.
 func (r *RootView) Refresh() {
 	r.verCount++
 	if r.VerSig != nil {
@@ -96,6 +118,24 @@ func (r *RootView) Refresh() {
 	if r.ActiveStageSig != nil {
 		r.ActiveStageSig.Set(fmt.Sprint(r.ActiveStage))
 	}
+	if p := r.activeAside(); p != nil {
+		p.rebuildAside()
+	}
+}
+
+// asideRebuilder es una etapa cuyo panel lateral muestra lo seleccionado (un equipo, un espacio) y se arma de nuevo en
+// cada Refresh.
+type asideRebuilder interface{ rebuildAside() }
+
+// activeAside es la etapa activa si tiene panel lateral que se arma de nuevo; nil si no.
+func (r *RootView) activeAside() asideRebuilder {
+	switch {
+	case r.ActiveStage == StageEquipment && r.stage3 != nil:
+		return r.stage3
+	case r.ActiveStage == StageOperation && r.stage4 != nil:
+		return r.stage4
+	}
+	return nil
 }
 
 // header es el encabezado de las etapas de diseño: los cuatro pasos y, a la derecha, lo que la
@@ -109,40 +149,27 @@ func (r *RootView) header(active int, actions ...dom.Component) *dom.Element {
 	return html.Header().Class(clsHeader).Child(stepper, html.Div().Class(clsActions).Child(actions...))
 }
 
-// shownFloors son los índices de los pisos que se dibujan: solo el activo, uno a la vez.
+// shownFloors son los índices de los pisos que se dibujan: todos, en la misma fila que «Operación» (dos a la vista
+// si caben, uno si no; PartFloorStrip). ActiveFloor sigue siendo el piso que se está editando.
 func (r *RootView) shownFloors() []int {
-	if len(r.Floors) == 0 {
-		return nil
-	}
 	if r.ActiveFloor < 0 || r.ActiveFloor >= len(r.Floors) {
 		r.ActiveFloor = 0
 	}
-	return []int{r.ActiveFloor}
+	out := make([]int, len(r.Floors))
+	for i := range r.Floors {
+		out[i] = i
+	}
+	return out
 }
 
-// floorNav es el selector de piso (◀ 1 de 2 ▶): va en la cabecera de la tarjeta del piso, junto a
-// su nombre, igual en las cuatro etapas. La tarjeta se rehace al cambiar de piso.
-func (r *RootView) floorNav() *dom.Element {
-	nav := html.Div().Class(clsNav)
-	if len(r.Floors) < 2 {
-		return nav
-	}
-	step := func(delta int, glyph string) *dom.Element {
-		next := r.ActiveFloor + delta
-		btn := html.Button().Class(clsButton).Attr("type", "button").Text(glyph)
-		if next < 0 || next >= len(r.Floors) {
-			return btn.Attr("disabled", "true")
-		}
-		return btn.OnClick(func(dom.Event) {
-			r.ActiveFloor = next
-			r.RebuildAllFloors()
-		})
-	}
-	return nav.Child(
-		step(-1, "◀"),
-		html.Span().Text(lang.Translate(r.ActiveFloor+1, "of", len(r.Floors)).String()),
-		step(1, "▶"),
-	)
+// isActiveFloor responde si floorID es el piso que se está editando.
+func (r *RootView) isActiveFloor(floorID string) bool {
+	return r.ActiveFloor >= 0 && r.ActiveFloor < len(r.Floors) && r.Floors[r.ActiveFloor].ID == floorID
+}
+
+// stageHelp es la línea bajo los pasos: para qué sirve la etapa activa, y lo que la etapa agregue (una leyenda).
+func stageHelp(text lang.Text, extra ...dom.Component) *dom.Element {
+	return html.Div().Class(clsHelpLine).Child(html.Span().Text(lang.Translate(text).String())).Child(extra...)
 }
 
 func (r *RootView) RebuildAllFloors() {
@@ -189,17 +216,11 @@ func (r *RootView) Render() *dom.Element {
 
 	container := html.Div().Class(NameRoomMap.Root().String())
 
-	// Dynamic conditional rendering using dom.Show and derived signals
-	showStage1 := dom.DeriveBool(func() bool { return r.ActiveStageSig.Get() == "0" })
-	showStage2 := dom.DeriveBool(func() bool { return r.ActiveStageSig.Get() == "1" })
-	showStage3 := dom.DeriveBool(func() bool { return r.ActiveStageSig.Get() == "2" })
-	showStage4 := dom.DeriveBool(func() bool { return r.ActiveStageSig.Get() == "3" })
-
 	container.Child(
-		dom.Show(showStage1, func() *dom.Element { return r.stage1.Render() }),
-		dom.Show(showStage2, func() *dom.Element { return r.stage2.Render() }),
-		dom.Show(showStage3, func() *dom.Element { return r.stage3.Render() }),
-		dom.Show(showStage4, func() *dom.Element { return r.stage4.Render() }),
+		r.stages.Show(fmt.Sprint(StagePlan), func() *dom.Element { return r.stage1.Render() }),
+		r.stages.Show(fmt.Sprint(StageSpaces), func() *dom.Element { return r.stage2.Render() }),
+		r.stages.Show(fmt.Sprint(StageEquipment), func() *dom.Element { return r.stage3.Render() }),
+		r.stages.Show(fmt.Sprint(StageOperation), func() *dom.Element { return r.stage4.Render() }),
 	)
 
 	return container

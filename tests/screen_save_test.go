@@ -16,7 +16,6 @@ func TestScreenSaveAndDelete(t *testing.T) {
 	// Create presenters
 	vFloor := roomlayout.NewFloorView(caller)
 	vRoom := roomlayout.NewRoomView(caller)
-	vEq := roomlayout.NewEquipmentView(caller)
 
 	var lastErr error
 	done := func(e error) {
@@ -58,29 +57,8 @@ func TestScreenSaveAndDelete(t *testing.T) {
 	}
 	lastErr = nil
 
-	// Save equipment
-	eq := &roomlayout.Equipment{
-		Name: "Electrocardiógrafo",
-	}
-	vEq.(view.Saver).Save([]model.Model{eq}, done)
-	if lastErr != nil {
-		t.Fatalf("failed to save equipment: %v", lastErr)
-	}
-
-	vEq.Reload(done)
-	if len(vEq.Items()) != 1 {
-		t.Fatalf("expected 1 equipment, got %d", len(vEq.Items()))
-	}
-
-	// Delete equipment
-	vEq.(view.Deleter).Delete([]string{vEq.Items()[0].ID}, done)
-	if lastErr != nil {
-		t.Fatalf("failed to delete equipment: %v", lastErr)
-	}
-
 	vFloor.Reload(done)
 	vRoom.Reload(done)
-	vEq.Reload(done)
 
 	// The floor still has a room: deleting it is a conflict the screen can show.
 	vFloor.(view.Deleter).Delete([]string{floorID}, done)

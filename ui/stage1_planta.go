@@ -7,145 +7,113 @@ import (
 	"webtyp.com/lang"
 )
 
+type floorHabLayer struct {
+	floorID  string
+	hab      *dom.SignalNodes
+	colNodes *dom.SignalNodes
+	rowNodes *dom.SignalNodes
+}
+
 type Stage1Planta struct {
 	dom.Element
 	Root *RootView
 
 	isDragging  bool
 	dragMode    bool
+	dragFloor   int
+	lastRow     int
+	lastCol     int
 	sliderNodes *dom.SignalNodes
+	boardGen    int
+	habLayers   []floorHabLayer
 }
 
 func (s *Stage1Planta) Render() *dom.Element {
 	root := s.Root
-	activeFloor := root.ActiveFloor
-	if activeFloor < 0 || activeFloor >= len(root.Floors) {
-		activeFloor = 0
-	}
 
 	header := root.header(0)
 
-	const stepBtnStyle = "padding: 2px 7px; font-weight: 700; cursor: pointer; border-radius: 4px; border: 1px solid var(--color-outline); background: var(--color-surface);"
-	const dimInputStyle = "width: 64px; text-align: center; border-radius: 4px; border: 1.5px solid var(--color-primary); background: var(--color-surface); font-weight: 700;"
+	edgeCtrl := func(label lang.Text, edge string) *dom.Element {
+		minus := html.Button().Class(clsSmallButton).Attr("type", "button").Text("−").
+			OnClick(func(dom.Event) { root.ResizeEdge(edge, -1) })
+		plus := html.Button().Class(clsSmallButton).Attr("type", "button").Text("+").
+			OnClick(func(dom.Event) { root.ResizeEdge(edge, +1) })
+		return html.Span().Class(clsGridField).Text(lang.Translate(label).String()+" ").Child(minus, plus)
+	}
 
-	decColBtn := applyStyle(html.Button().Class(clsButton).
-		Attr("type", "button").
-		Attr("title", lang.Translate("Remove column").String()), stepBtnStyle).
-		Text("−").
-		OnClick(func(dom.Event) {
-			if root.Cols > 6 {
-				root.ResizeGrid(root.Cols-1, root.Rows)
-			}
-		})
-
-	incColBtn := applyStyle(html.Button().Class(clsButton).
-		Attr("type", "button").
-		Attr("title", lang.Translate("Add column").String()), stepBtnStyle).
-		Text("+").
-		OnClick(func(dom.Event) {
-			if root.Cols < 40 {
-				root.ResizeGrid(root.Cols+1, root.Rows)
-			}
-		})
-
-	decRowBtn := applyStyle(html.Button().Class(clsButton).
-		Attr("type", "button").
-		Attr("title", lang.Translate("Remove row").String()), stepBtnStyle).
-		Text("−").
-		OnClick(func(dom.Event) {
-			if root.Rows > 4 {
-				root.ResizeGrid(root.Cols, root.Rows-1)
-			}
-		})
-
-	incRowBtn := applyStyle(html.Button().Class(clsButton).
-		Attr("type", "button").
-		Attr("title", lang.Translate("Add row").String()), stepBtnStyle).
-		Text("+").
-		OnClick(func(dom.Event) {
-			if root.Rows < 40 {
-				root.ResizeGrid(root.Cols, root.Rows+1)
-			}
-		})
-
-	colInput := applyStyle(html.Input("number").Class(clsInput).
-		Attr("min", "6").Attr("max", "40"), dimInputStyle).
-		BindAttrFunc("value", func() string {
-			_ = root.VerSig.Get()
-			return fmt.Sprint(root.Cols)
-		}).
-		OnChange(func(e dom.Event) {
-			v := ParsePositiveInt(e.TargetValue())
-			if v >= 6 && v <= 40 && v != root.Cols {
-				root.ResizeGrid(v, root.Rows)
-			}
-		})
-
-	rowInput := applyStyle(html.Input("number").Class(clsInput).
-		Attr("min", "4").Attr("max", "40"), dimInputStyle).
-		BindAttrFunc("value", func() string {
-			_ = root.VerSig.Get()
-			return fmt.Sprint(root.Rows)
-		}).
-		OnChange(func(e dom.Event) {
-			v := ParsePositiveInt(e.TargetValue())
-			if v >= 4 && v <= 40 && v != root.Rows {
-				root.ResizeGrid(root.Cols, v)
-			}
-		})
+	sizeLabel := html.Strong().BindTextFunc(func() string {
+		_ = root.VerSig.Get()
+		return fmt.Sprint(root.Cols) + " × " + fmt.Sprint(root.Rows)
+	})
 
 	gridCtrl := html.Div().Class(clsActions).
 		Child(
 			html.Span().Text(lang.Translate("Building grid").String()+":"),
-			html.Span().Class(clsGridField).Text(lang.Translate("Columns").String()+" ").Child(decColBtn, colInput, incColBtn),
-			html.Span().Text(" × "),
-			html.Span().Class(clsGridField).Text(lang.Translate("Rows").String()+" ").Child(decRowBtn, rowInput, incRowBtn),
+			sizeLabel,
+			edgeCtrl(lang.Text("Top"), EdgeTop),
+			edgeCtrl(lang.Text("Bottom"), EdgeBottom),
+			edgeCtrl(lang.Text("Left"), EdgeLeft),
+			edgeCtrl(lang.Text("Right"), EdgeRight),
 		)
 
-	topBar := html.Section().Class(clsTitleBar).
-		Child(
-			html.Div().Class(clsTitle).
-				Child(
-					html.Span().Class(clsStepTag).Text(lang.Translate("Step", 1, "of", 4).String()),
-					html.H2().Class(clsHeading).Text(lang.Translate("Draw the usable area of each floor").String()),
-					html.P().Text(lang.Translate("Touch or drag over the grid to mark or clear usable cells.").String()),
-				),
-			html.Div().Class(clsActions).Child(gridCtrl),
-		)
-
-	// Floor Slider
 	s.sliderNodes = dom.NewNodes(s.buildFloorCards()...)
-	slider := html.Div().Class(clsSlider).BindChildren(s.sliderNodes)
+	slider := html.Div().Class(clsFloorStrip).BindChildren(s.sliderNodes)
 
-	// Total count summary & Footer
-	footer := html.Footer().Class(clsFooter).
-		Child(
-			html.Span().Class(clsSummary).
-				BindTextFunc(func() string {
-					_ = root.VerSig.Get()
-					return lang.Translate(len(root.Floors), "floors").String()
-				}),
-			html.Button().Class(clsPrimary).
-				Child(html.Span().Text(lang.Translate("Next").String()+": "+lang.Translate("Spaces").String()+" →")).
-				OnClick(func(dom.Event) {
-					root.GoToStage(1)
-				}),
-		)
+	addFloor := html.Button().Class(clsSmallButton).Attr("type", "button").
+		Text("+ " + lang.Translate("Add floor").String()).
+		OnClick(func(dom.Event) {
+			root.AddFloor(lang.Translate("Floor", len(root.Floors)+1).String())
+		})
+	tools := html.Div().Class(clsTools).Child(addFloor, gridCtrl)
 
 	layout := html.Div().Class(clsStage)
-	layout.Child(header, footer, topBar, slider)
+	layout.Child(header, stageHelp("Touch or drag over the grid to mark or clear usable cells."), slider, tools)
 
 	return layout
 }
 
+func numLabels(n int) []*dom.Element {
+	out := make([]*dom.Element, n)
+	for i := 0; i < n; i++ {
+		out[i] = html.Span().Text(fmt.Sprint(i + 1))
+	}
+	return out
+}
+
 func (s *Stage1Planta) RebuildFloors() {
+	root := s.Root
+	// Conserva los tableros montados incluso al añadir/quitar filas o columnas: actualiza en sitio
+	// sus dimensiones, números y celdas habitables para que el scroll nunca salte hacia arriba.
+	if s.sliderNodes != nil && len(s.habLayers) == len(root.shownFloors()) {
+		same := true
+		for idx, fIdx := range root.shownFloors() {
+			if s.habLayers[idx].floorID != root.Floors[fIdx].ID {
+				same = false
+				break
+			}
+		}
+		if same {
+			for idx, fIdx := range root.shownFloors() {
+				l := s.habLayers[idx]
+				l.hab.Set(rectElements(root.Floors[fIdx].HabitableCells, habRectStyle))
+				l.colNodes.Set(numLabels(root.Cols))
+				l.rowNodes.Set(numLabels(root.Rows))
+			}
+			root.Refresh()
+			return
+		}
+	}
 	if s.sliderNodes != nil {
+		s.boardGen++
 		s.sliderNodes.Set(s.buildFloorCards())
 	}
 }
 
+const habRectStyle = "background: var(--color-primary); pointer-events: none;"
+
 func (s *Stage1Planta) buildFloorCards() []*dom.Element {
 	root := s.Root
+	s.habLayers = s.habLayers[:0]
 	var cards []*dom.Element
 
 	for _, i := range root.shownFloors() {
@@ -155,127 +123,134 @@ func (s *Stage1Planta) buildFloorCards() []*dom.Element {
 		cardHeader := html.Div().Class(clsFloorHeader).
 			Child(
 				html.Span().Class(clsFloorBadge).Text(fmt.Sprint(f.Position)),
-				html.Input("text").Class(clsFloorName).Attr("value", f.Name).
-					OnChange(func(e dom.Event) {
-						f.Name = e.TargetValue()
-						root.saveFloor(*f)
-					}),
-				root.floorNav(),
+				html.Label().Class(clsField).Text(lang.Translate("Floor name").String()).
+					Attr("title", lang.Translate("The name shown on the map; change it and it is saved.").String()).
+					Child(html.Input("text").Class(clsInput).Attr("value", f.Name).
+						Attr("placeholder", lang.Translate("e.g. Floor 1 · Reception").String()).
+						OnChange(func(e dom.Event) {
+							f.Name = e.TargetValue()
+							root.saveFloor(*f)
+						})),
 			)
 
-		// Grid element with letter headers and row numbers
-		gridEl := applyStyle(html.Div().Class("grid"),
-			fmt.Sprintf("display: grid; grid-template-columns: 24px repeat(%d, 28px); gap: 2px; padding: 10px; background: var(--color-background); border: 1px solid var(--color-outline); border-radius: 12px; overflow-x: auto; touch-action: none; user-select: none; -webkit-user-select: none;", root.Cols)).
-			OnPointerUp(func(dom.Event) {
-				s.isDragging = false
-			}).
-			OnPointerLeave(func(dom.Event) {
-				s.isDragging = false
+		habNodes := dom.NewNodes(rectElements(f.HabitableCells, habRectStyle)...)
+		colNodes := dom.NewNodes(numLabels(root.Cols)...)
+		rowNodes := dom.NewNodes(numLabels(root.Rows)...)
+		s.habLayers = append(s.habLayers, floorHabLayer{floorID: f.ID, hab: habNodes, colNodes: colNodes, rowNodes: rowNodes})
+
+		endDrag := func() {
+			if !s.isDragging || s.dragFloor != fIdx {
+				return
+			}
+			s.isDragging = false
+			root.saveFloor(*f) // una sola vez por trazo, no por celda
+		}
+
+		overlay := gridLinesOverlay(root.Cols, root.Rows).
+			BindStylePropFunc("background-size", func() string {
+				_ = root.VerSig.Get()
+				return fmt.Sprintf("calc(100%% / %d) calc(100%% / %d)", root.Cols, root.Rows)
 			})
 
-		// Column headers
-		gridEl.Child(html.Span()) // Corner
-		for c := 0; c < root.Cols; c++ {
-			gridEl.Child(applyStyle(html.Span().Class("lbl-col"),
-				"font-size: 11px; font-weight: 700; color: var(--color-muted); text-align: center; height: 20px; display: flex; align-items: center; justify-content: center;").
-				Text(fmt.Sprint(c + 1)))
-		}
-
-		for r := 0; r < root.Rows; r++ {
-			rowIdx := r
-			gridEl.Child(applyStyle(html.Span().Class("lbl-row"),
-				"font-size: 11px; font-weight: 700; color: var(--color-muted); display: flex; align-items: center; justify-content: center;").
-				Text(fmt.Sprint(rowIdx + 1)))
-
-			for c := 0; c < root.Cols; c++ {
-				colIdx := c
-				coord := FormatCell(rowIdx, colIdx)
-
-				isInitiallyHab := CellInList(f.HabitableCells, coord)
-				cellSig := dom.NewBool(isInitiallyHab)
-
-				cellBtn := applyStyle(html.Button().Class("cell").
-					Attr("type", "button").
-					Attr("title", coord),
-					"aspect-ratio: 1/1; min-width: 22px; min-height: 22px; border-radius: 4px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;")
-
-				bindStyleProps(cellBtn, []string{"border", "background", "color", "box-shadow"}, func() string {
-					if cellSig.Get() {
-						return "border: 1.5px solid var(--color-primary); background: var(--color-primary); color: #ffffff; box-shadow: 0 0 3px var(--color-primary);"
-					}
-					return "border: 1px solid var(--color-outline); background: var(--color-surface);"
-				})
-
-				cellBtn.OnPointerDown(func(e dom.Event) {
-					e.ReleasePointerCapture()
-					isHab := cellSig.Get()
-					s.dragMode = !isHab
-					s.isDragging = true
-					cellSig.Set(s.dragMode)
-					if s.dragMode {
+		board := applyStyle(html.Div().Class("grid"), boardGridStyle(root.Cols, root.Rows, true)).
+			BindStylePropFunc("grid-template-columns", func() string {
+				_ = root.VerSig.Get()
+				return fmt.Sprintf("repeat(%d, minmax(0, 1fr))", root.Cols)
+			}).
+			BindStylePropFunc("grid-template-rows", func() string {
+				_ = root.VerSig.Get()
+				return fmt.Sprintf("repeat(%d, minmax(0, 1fr))", root.Rows)
+			}).
+			BindStylePropFunc("aspect-ratio", func() string {
+				_ = root.VerSig.Get()
+				return fmt.Sprintf("%d / %d", root.Cols, root.Rows)
+			}).
+			BindStylePropFunc("background-size", func() string {
+				_ = root.VerSig.Get()
+				return fmt.Sprintf("calc(100%% / %d) calc(100%% / %d)", root.Cols, root.Rows)
+			}).
+			Child(
+				html.Div().StyleProp("display", "contents").BindChildren(habNodes),
+				overlay,
+			).
+			OnPointerDown(func(e dom.Event) {
+				row, col, ok := eventCell(e, root.Cols, root.Rows)
+				if !ok {
+					return
+				}
+				coord := FormatCell(row, col)
+				s.dragMode = !CellInList(f.HabitableCells, coord)
+				s.isDragging = true
+				s.dragFloor = fIdx
+				s.lastRow, s.lastCol = row, col
+				if s.dragMode {
+					f.HabitableCells = AddCell(f.HabitableCells, coord)
+				} else {
+					f.HabitableCells = RemoveCell(f.HabitableCells, coord)
+				}
+				habNodes.Set(rectElements(f.HabitableCells, habRectStyle))
+			}).
+			OnPointerMove(func(e dom.Event) {
+				if !s.isDragging || s.dragFloor != fIdx {
+					return
+				}
+				row, col, ok := eventCell(e, root.Cols, root.Rows)
+				if !ok || (row == s.lastRow && col == s.lastCol) {
+					return
+				}
+				changed := false
+				lineCells(s.lastRow, s.lastCol, row, col, func(r, c int) {
+					coord := FormatCell(r, c)
+					has := CellInList(f.HabitableCells, coord)
+					if s.dragMode && !has {
 						f.HabitableCells = AddCell(f.HabitableCells, coord)
-					} else {
+						changed = true
+					} else if !s.dragMode && has {
 						f.HabitableCells = RemoveCell(f.HabitableCells, coord)
+						changed = true
 					}
 				})
+				s.lastRow, s.lastCol = row, col
+				if changed {
+					habNodes.Set(rectElements(f.HabitableCells, habRectStyle))
+				}
+			}).
+			OnPointerUp(func(dom.Event) { endDrag() }).
+			OnPointerLeave(func(dom.Event) { endDrag() })
 
-				cellBtn.OnPointerEnter(func(e dom.Event) {
-					if s.isDragging {
-						if cellSig.Get() != s.dragMode {
-							cellSig.Set(s.dragMode)
-							if s.dragMode {
-								f.HabitableCells = AddCell(f.HabitableCells, coord)
-							} else {
-								f.HabitableCells = RemoveCell(f.HabitableCells, coord)
-							}
-						}
-					}
-				})
+		colLabels := applyStyle(html.Div(), "display: grid; font-size: 10px; font-weight: 700; color: var(--color-muted); text-align: center; line-height: 16px;").
+			BindStylePropFunc("grid-template-columns", func() string {
+				_ = root.VerSig.Get()
+				return fmt.Sprintf("repeat(%d, minmax(0, 1fr))", root.Cols)
+			}).
+			BindChildren(colNodes)
 
-				cellBtn.OnPointerUp(func(dom.Event) {
-					s.isDragging = false
-					root.saveFloor(*f) // una sola vez por trazo, no por celda
-				})
+		rowLabels := applyStyle(html.Div(), "display: grid; font-size: 10px; font-weight: 700; color: var(--color-muted); align-items: center; text-align: center;").
+			BindStylePropFunc("grid-template-rows", func() string {
+				_ = root.VerSig.Get()
+				return fmt.Sprintf("repeat(%d, minmax(0, 1fr))", root.Rows)
+			}).
+			BindChildren(rowNodes)
 
-				gridEl.Child(cellBtn)
-			}
-		}
+		frame := applyStyle(html.Div(), "display: grid; grid-template-columns: 20px 1fr; grid-template-rows: 16px 1fr; gap: 4px; align-items: stretch;").
+			Child(html.Span(), colLabels, rowLabels, board)
 
 		cardFooter := html.Div().Class(clsFooter).
 			Child(
 				html.Button().Class(clsButton).Text(lang.Translate("Clear").String()).
 					OnClick(func(dom.Event) {
 						f.HabitableCells = nil
+						habNodes.Set(nil)
 						root.saveFloor(*f)
 					}),
 			)
 
 		floorCard := html.Article().Class(clsFloor).
-			Key(fmt.Sprintf("floor-%s-%dx%d", f.ID, root.Cols, root.Rows)).
-			BindClassFunc("active", func() bool {
-				_ = root.VerSig.Get()
-				return root.ActiveFloor == fIdx
-			}).
-			BindAttrBoolFunc("hidden", func() bool {
-				_ = root.VerSig.Get()
-				return root.ActiveFloor != fIdx
-			}).
-			Child(cardHeader, gridEl, cardFooter)
+			Key(fmt.Sprintf("floor-%d-%s", s.boardGen, f.ID)).
+			Child(cardHeader, frame, cardFooter)
 
 		cards = append(cards, floorCard)
 	}
-
-	// "+ Agregar planta" Card
-	addFloorCard := html.Button().Class(clsFloorAdd).
-		Key("floor-add-btn").
-		Child(
-			html.Span().Class("icon-add").Text("+"),
-			html.Span().Text(lang.Translate("Add floor").String()),
-		).
-		OnClick(func(dom.Event) {
-			root.AddFloor(lang.Translate("Floor", len(root.Floors)+1).String())
-		})
-	cards = append(cards, addFloorCard)
 
 	return cards
 }

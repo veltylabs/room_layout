@@ -31,23 +31,20 @@ const (
 	RoomTypeStore  = "store"
 )
 
-// Constantes de tipos de artefacto.
+// Tipos y estados de artefacto: son del dominio (roomlayout); la pantalla los usa con los mismos nombres.
 const (
-	ArtifactAgenda  = "agenda"
-	ArtifactPC      = "pc"
-	ArtifactPrinter = "printer"
-	ArtifactGastro  = "gastro"
-	ArtifactChair   = "chair"
-	ArtifactECG     = "ecg"
-	ArtifactMonitor = "monitor"
-	ArtifactSupply  = "supply"
-)
+	ArtifactAgenda  = roomlayout.ArtifactAgenda
+	ArtifactPC      = roomlayout.ArtifactPC
+	ArtifactPrinter = roomlayout.ArtifactPrinter
+	ArtifactGastro  = roomlayout.ArtifactGastro
+	ArtifactChair   = roomlayout.ArtifactChair
+	ArtifactECG     = roomlayout.ArtifactECG
+	ArtifactMonitor = roomlayout.ArtifactMonitor
+	ArtifactSupply  = roomlayout.ArtifactSupply
 
-// Constantes de estado de artefacto.
-const (
-	StatusOk   = "ok"
-	StatusWarn = "warn"
-	StatusCrit = "crit"
+	StatusOk   = roomlayout.ArtifactStatusOk
+	StatusWarn = roomlayout.ArtifactStatusWarn
+	StatusCrit = roomlayout.ArtifactStatusCrit
 )
 
 // FloorData modela la planta en memoria (slices estrictamente tipados, sin mapas).
@@ -80,6 +77,29 @@ type ArtifactData struct {
 	Reason          string
 	NextMaintenance string
 	Items           string
+	DeviceID        string // equipo de red de device_manager (solo PC e impresora); vacío si no está vinculado
+}
+
+// DeviceData es un equipo de red que se puede elegir para un PC del mapa.
+type DeviceData struct {
+	ID    string
+	Label string
+}
+
+// CategoryData es una especialidad/categoría del catálogo para asignar un turno (D8).
+type CategoryData struct {
+	ID    string
+	Label string
+}
+
+// DayBlockData son los bloques mañana/tarde de un día de la semana según el horario de la clínica (D9).
+type DayBlockData struct {
+	DayOfWeek      int
+	MorningStart   int64
+	MorningEnd     int64
+	AfternoonStart int64
+	AfternoonEnd   int64
+	IsOpen         bool
 }
 
 // ShiftData modela la asignación de turno en un box.
@@ -91,6 +111,8 @@ type ShiftData struct {
 	DayOfWeek     int // 1=Lunes .. 6=Sábado
 	StartHour     string
 	EndHour       string
+	StartMin      int64 // minutos desde la medianoche
+	EndMin        int64
 }
 
 // DoctorData modela un profesional para la vista de operación.

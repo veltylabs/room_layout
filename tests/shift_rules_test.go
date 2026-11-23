@@ -101,13 +101,24 @@ func TestShift_CategoryRules(t *testing.T) {
 		t.Fatalf("expected ErrorInvalid on unknown category, got %v", err)
 	}
 
+	// D8: especialidad válida del catálogo se habilita en el espacio en la misma transacción
 	err = call("u1", nil, env.mod, "room_shift", model.Create, &crud.CreateArgs{
 		Records: []model.Model{&roomlayout.RoomShift{
 			RoomId: r.Id, CategoryId: "cat2", OccupantLabel: "Dr. X", DayOfWeek: 1, StartMin: 540, EndMin: 600,
 		}},
 	}, nil)
-	if model.KindOf(err) != model.ErrorInvalid {
-		t.Fatalf("expected ErrorInvalid on not-enabled category, got %v", err)
+	if err != nil {
+		t.Fatalf("D8: expected Create to auto-enable cat2, got %v", err)
+	}
+	cats, _ := env.mod.ListRoomCategories("tenantA", r.Id)
+	hasCat2 := false
+	for _, c := range cats {
+		if c.Key == "cat2" {
+			hasCat2 = true
+		}
+	}
+	if !hasCat2 {
+		t.Fatalf("D8: expected cat2 enabled on room %s, got %v", r.Id, cats)
 	}
 }
 
@@ -288,28 +299,14 @@ func TestShift_UpdateRoomChecksTheTarget(t *testing.T) {
 	shifts, _ := env.mod.ListRoomShifts("tenantA", r1.Id)
 	shiftID := shifts[0].Id
 
-	// Update room_id to R2 which lacks cat1 -> ErrorInvalid
-	err = call("u1", nil, env.mod, "room_shift", model.Update, &crud.UpdateArgs{
-		IDs:    []string{shiftID},
-		Fields: []string{"room_id"},
-		Record: &roomlayout.RoomShift{RoomId: r2.Id},
-	}, nil)
-	if model.KindOf(err) != model.ErrorInvalid {
-		t.Fatalf("expected ErrorInvalid when target room lacks category, got %v", err)
-	}
-
-	// Enable cat1 in R2
-	if err := env.mod.SetRoomCategories("tenantA", r2.Id, []string{"cat1"}); err != nil {
-		t.Fatal(err)
-	}
-
+	// D8: cambiar room_id a R2 habilita cat1 en R2 dentro de la misma transacción
 	err = call("u1", nil, env.mod, "room_shift", model.Update, &crud.UpdateArgs{
 		IDs:    []string{shiftID},
 		Fields: []string{"room_id"},
 		Record: &roomlayout.RoomShift{RoomId: r2.Id},
 	}, nil)
 	if err != nil {
-		t.Fatalf("unexpected error updating room_id: %v", err)
+		t.Fatalf("D8: unexpected error updating room_id: %v", err)
 	}
 
 	r2Shifts, _ := env.mod.ListRoomShifts("tenantA", r2.Id)
@@ -525,13 +522,13 @@ func TestCancellation_MoveToARoomWithoutTheCategory(t *testing.T) {
 			ShiftId: s.Id, SpecificDate: mondayDate, MovedToRoomId: r3.Id,
 		}},
 	}, nil)
-	if failedField(err) != "moved_to_room_id" {
-		t.Fatalf("expected failedField moved_to_room_id, got %v (%q)", err, failedField(err))
+	if err != nil {
+		t.Fatalf("D8: expected move to R3 to auto-enable cat1, got %v", err)
 	}
 
 	r3Shifts, _ := env.mod.ListRoomShifts("tenantA", r3.Id)
-	if len(r3Shifts) != 0 {
-		t.Fatalf("expected no shift created in R3, got %d", len(r3Shifts))
+	if len(r3Shifts) != 1 {
+		t.Fatalf("D8: expected 1 shift created in R3, got %d", len(r3Shifts))
 	}
 }
 

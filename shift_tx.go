@@ -75,7 +75,7 @@ func (m *Module) checkShift(tx crud.Tx, tenantID string, s *RoomShift) error {
 	if !categoryIn(catOpts, s.CategoryId) {
 		return ErrUnknownCategory
 	}
-	if err := checkRoomHasCategory(tx, s.RoomId, s.CategoryId); err != nil {
+	if err := m.ensureRoomHasCategory(tx, tenantID, s.RoomId, s.CategoryId); err != nil {
 		return err
 	}
 
@@ -108,18 +108,18 @@ func (m *Module) checkShift(tx crud.Tx, tenantID string, s *RoomShift) error {
 	return m.checkOverlap(tx, *s)
 }
 
-// checkRoomHasCategory rechaza un turno cuya categoría la sala no tiene habilitada.
-// Ejemplo: err := checkRoomHasCategory(tx, "r1", "cat1")   // ErrCategoryNotAllowed
-func checkRoomHasCategory(tx crud.Tx, roomId, categoryId string) error {
+// ensureRoomHasCategory habilita la categoría en la sala si todavía no la tenía, dentro de la misma transacción (D8).
+// Así asignar un profesional con una especialidad del catálogo desde el mapa no requiere un paso previo aparte.
+func (m *Module) ensureRoomHasCategory(tx crud.Tx, tenantID, roomId, categoryId string) error {
 	_, found, err := firstRow(tx, func() model.Model { return &RoomCategory{} },
 		storage.Eq(RoomCategory_.RoomId, roomId), storage.Eq(RoomCategory_.CategoryId, categoryId))
 	if err != nil {
 		return err
 	}
-	if !found {
-		return ErrCategoryNotAllowed
+	if found {
+		return nil
 	}
-	return nil
+	return tx.Create(&RoomCategory{TenantId: tenantID, RoomId: roomId, CategoryId: categoryId})
 }
 
 // checkOpen rechaza un tramo [start, end) fuera del horario de la clínica en esa fecha; sin lector de horario no hay límite.
@@ -222,7 +222,7 @@ func (m *Module) createMovedShift(tx crud.Tx, s RoomShift, date time.Unix, targe
 	if err := tx.ReadOne(&target, targetRoomID); err != nil || !target.IsActive {
 		return RoomShift{}, ErrNotFound
 	}
-	if err := checkRoomHasCategory(tx, targetRoomID, s.CategoryId); err != nil {
+	if err := m.ensureRoomHasCategory(tx, m.tenantID, targetRoomID, s.CategoryId); err != nil {
 		return RoomShift{}, err
 	}
 	if err := m.checkOpen(date, s.StartMin, s.EndMin); err != nil {

@@ -33,17 +33,6 @@ func NewRoomView(caller router.Caller, opts ...view.Option) view.Presenter {
 	return view.New(lister, &Room{}, allOpts...)
 }
 
-// NewEquipmentView construye el Presenter del equipamiento.
-//
-// Ejemplo: p := roomlayout.NewEquipmentView(caller)
-func NewEquipmentView(caller router.Caller, opts ...view.Option) view.Presenter {
-	lister := view.NewCallerLister(view.NewRecords().Caller(caller),
-		view.Ops{Module: ModelName, Page: view.Page{First: view.All}},
-		func() model.TableSlice { return &EquipmentList{} })
-	allOpts := append([]view.Option{view.WithTitle("Equipment")}, opts...)
-	return view.New(lister, &Equipment{}, allOpts...)
-}
-
 // roomShiftLister lista los turnos de una sala como formularios (horas «HH:MM»).
 type roomShiftLister struct {
 	records *view.Records

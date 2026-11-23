@@ -23,8 +23,8 @@ func TestSeedLoad(t *testing.T) {
 	if len(data.Rooms) != 5 {
 		t.Fatalf("expected 5 rooms, got %d", len(data.Rooms))
 	}
-	if len(data.Equipment) != 3 {
-		t.Fatalf("expected 3 equipment, got %d", len(data.Equipment))
+	if len(data.Artifacts) != 6 {
+		t.Fatalf("expected 6 artifacts, got %d", len(data.Artifacts))
 	}
 	if len(data.Shifts) != 6 {
 		t.Fatalf("expected 6 shifts, got %d", len(data.Shifts))

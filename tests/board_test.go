@@ -108,16 +108,7 @@ func TestMoveShiftOccurrence(t *testing.T) {
 
 	dateSec, _ := time.ParseDateUTC("2026-03-16") // Monday
 
-	// Move to r2 should fail because cat1 is not enabled for r2
-	_, err := env.mod.MoveShiftOccurrence("tenantA", weeklyShift.Id, dateSec, r2.Id)
-	if err != roomlayout.ErrCategoryNotAllowed {
-		t.Fatalf("expected ErrCategoryNotAllowed, got %v", err)
-	}
-
-	// Enable cat1 for r2
-	_ = env.mod.SetRoomCategories("tenantA", r2.Id, []string{"cat1"})
-
-	// Move to r2 should succeed now
+	// D8: mover a r2 habilita cat1 en r2 dentro de la misma transacción
 	movedShift, err := env.mod.MoveShiftOccurrence("tenantA", weeklyShift.Id, dateSec, r2.Id)
 	if err != nil {
 		t.Fatalf("MoveShiftOccurrence failed: %v", err)

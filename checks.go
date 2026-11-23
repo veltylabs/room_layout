@@ -79,23 +79,3 @@ func checkCategoryNotInUse(tx crud.Tx, roomId, categoryId string) error {
 	}
 	return nil
 }
-
-// deleteEquipmentLinks borra todos los vínculos sala–equipamiento de un equipo (se llama al borrar el equipo).
-// Ejemplo: err := deleteEquipmentLinks(tx, "e1")
-func deleteEquipmentLinks(tx crud.Tx, equipmentId string) error {
-	for {
-		rows, err := allRows(tx, func() model.Model { return &RoomEquipment{} }, storage.Eq(RoomEquipment_.EquipmentId, equipmentId))
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return nil
-		}
-		for _, r := range rows {
-			link := r.(*RoomEquipment)
-			if err := tx.Delete(&RoomEquipment{}, model.JoinKey(link.RoomId, link.EquipmentId)); err != nil {
-				return err
-			}
-		}
-	}
-}

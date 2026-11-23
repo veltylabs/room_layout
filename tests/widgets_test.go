@@ -36,13 +36,4 @@ func TestFormWidgetsRegression(t *testing.T) {
 	if fFloor == nil {
 		t.Fatalf("expected non-nil form for Floor")
 	}
-
-	// 4. Equipment
-	fEq, err := form.New("p4", &roomlayout.Equipment{}, ids)
-	if err != nil {
-		t.Fatalf("form.New for Equipment failed: %v", err)
-	}
-	if fEq == nil {
-		t.Fatalf("expected non-nil form for Equipment")
-	}
 }

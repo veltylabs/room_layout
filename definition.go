@@ -32,8 +32,6 @@ const (
 	TopicFloorDeleted             = "room_layout.floor.deleted"
 	TopicRoomSaved                = "room_layout.room.saved"
 	TopicRoomDeactivated          = "room_layout.room.deactivated"
-	TopicEquipmentSaved           = "room_layout.equipment.saved"
-	TopicEquipmentDeleted         = "room_layout.equipment.deleted"
 	TopicShiftSaved               = "room_layout.shift.saved"
 	TopicShiftDeleted             = "room_layout.shift.deleted"
 	TopicShiftOccurrenceCancelled = "room_layout.shift.occurrence_cancelled"
@@ -131,42 +129,10 @@ var RoomArtifactModel = model.Definition{
 		{Name: "reason", Type: model.Text()},
 		{Name: "next_maintenance", Type: model.Text()},
 		{Name: "items", Type: model.Text()},
-	},
-}
-
-var EquipmentModel = model.Definition{
-	Name:  "room_equipment",
-	Allow: model.Create | model.Read | model.Update | model.Delete,
-	Rules: model.Rules{
-		Create: model.AddMyBusinessRule,
-		Read:   model.HaveNoBusinessRule,
-		Update: model.AddMyBusinessRule,
-		Delete: model.AddMyBusinessRule,
-	},
-	Fields: model.Fields{
-		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
-		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
-		{Name: "name", Type: input.Text(), Label: "Name", Item: model.ItemLabel, NotNull: true, Permitted: model.Permitted{Minimum: 1, Maximum: 80}},
-		// Id suelto del equipo de red (device_manager) al que corresponde este equipamiento; vacío si
-		// no tiene red (un gastroscopio). Este módulo no importa device_manager: la app le entrega los
-		// equipos por una interfaz, y el id se asigna en el mapa, no en el formulario de la lista.
+		// Id blando del equipo de red (device_manager) que es este artefacto: un PC o una impresora; vacío si no
+		// tiene red (un gastroscopio). Con él, quien tiene turno en este espacio puede entrar desde ese PC.
+		// Este módulo no importa device_manager: la app le entrega los equipos por una interfaz.
 		{Name: "device_id", Type: model.Text(), OmitEmpty: true},
-		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
-	},
-}
-
-var RoomEquipmentModel = model.Definition{
-	Name:  "room_space_equipment",
-	Allow: model.Create | model.Read | model.Delete,
-	Rules: model.Rules{
-		Create: model.AddMyBusinessRule,
-		Read:   model.AddMyBusinessRule,
-		Delete: model.HaveNoBusinessRule,
-	},
-	Fields: model.Fields{
-		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
-		{Name: "room_id", Type: model.Text(), Ref: &RoomModel, DB: &model.FieldDB{PK: true, RefColumn: "id"}, NotNull: true},
-		{Name: "equipment_id", Type: model.Text(), Ref: &EquipmentModel, DB: &model.FieldDB{PK: true, RefColumn: "id"}, NotNull: true},
 	},
 }
 
@@ -255,6 +221,29 @@ var OccupantOptionModel = model.Definition{
 	Fields: model.Fields{
 		{Name: "id", Type: model.Text(), OmitEmpty: true},
 		{Name: "label", Type: model.Text(), OmitEmpty: true},
+		{Name: "area", Type: model.Text(), OmitEmpty: true}, // Deps.Areas: la especialidad, para filtrar por área
+	},
+}
+
+// DeviceOptionModel son los equipos de red para elegir al tocar un PC en el mapa (Deps.Devices).
+var DeviceOptionModel = model.Definition{
+	Name: "device_option", Wire: true, Allow: model.Read, Rules: model.Rules{Read: model.AddMyBusinessRule},
+	Fields: model.Fields{
+		{Name: "id", Type: model.Text(), OmitEmpty: true},
+		{Name: "label", Type: model.Text(), OmitEmpty: true},
+	},
+}
+
+// DayBlockOptionModel son los bloques mañana/tarde de cada día de la semana según el horario de la clínica (D9).
+var DayBlockOptionModel = model.Definition{
+	Name: "day_block_option", Wire: true, Allow: model.Read, Rules: model.Rules{Read: model.AddMyBusinessRule},
+	Fields: model.Fields{
+		{Name: "day_of_week", Type: model.Int(), OmitEmpty: true},
+		{Name: "morning_start", Type: model.Int(), OmitEmpty: true},
+		{Name: "morning_end", Type: model.Int(), OmitEmpty: true},
+		{Name: "afternoon_start", Type: model.Int(), OmitEmpty: true},
+		{Name: "afternoon_end", Type: model.Int(), OmitEmpty: true},
+		{Name: "is_open", Type: model.Bool(), OmitEmpty: true},
 	},
 }
 
@@ -276,12 +265,13 @@ var DayShiftModel = model.Definition{
 	},
 }
 
-// BoardRoomModel es una fila del tablero de salas. Filtro: category_id y equipment_id (opcionales).
+// BoardRoomModel es una fila del tablero de salas. Filtro: category_id y artifact_kind (opcionales: espacios con un
+// tipo de artefacto, por ejemplo un gastroscopio).
 var BoardRoomModel = model.Definition{
 	Name: "board_room", Wire: true, Allow: model.Read, Rules: model.Rules{Read: model.AddMyBusinessRule},
 	Fields: model.Fields{
-		{Name: "category_id", Type: model.Text(), OmitEmpty: true},  // filtro
-		{Name: "equipment_id", Type: model.Text(), OmitEmpty: true}, // filtro
+		{Name: "category_id", Type: model.Text(), OmitEmpty: true},   // filtro
+		{Name: "artifact_kind", Type: model.Text(), OmitEmpty: true}, // filtro
 		{Name: "room_id", Type: model.Text(), OmitEmpty: true},
 		{Name: "code", Type: model.Text(), OmitEmpty: true},
 		{Name: "name", Type: model.Text(), OmitEmpty: true},
@@ -332,8 +322,8 @@ var PublicSlotModel = model.Definition{
 var Definition = model.ModuleDefinition{
 	Name: "room_layout",
 	Entities: []model.Definition{
-		FloorModel, RoomModel, RoomArtifactModel, EquipmentModel, RoomEquipmentModel, RoomCategoryModel,
+		FloorModel, RoomModel, RoomArtifactModel, RoomCategoryModel,
 		RoomShiftModel, RoomShiftCancellationModel,
-		CategoryOptionModel, OccupantOptionModel, DayShiftModel, BoardRoomModel, FreeRoomModel, PublicSlotModel,
+		CategoryOptionModel, OccupantOptionModel, DeviceOptionModel, DayBlockOptionModel, DayShiftModel, BoardRoomModel, FreeRoomModel, PublicSlotModel,
 	},
 }

@@ -10,7 +10,8 @@ flowchart TD
     B -- Sí --> D{"¿La sala existe y está activa?"}
     D -- No --> E["Error: ErrNotFound"]
     D -- Sí --> F{"¿La sala tiene habilitada la categoría del turno?"}
-    F -- No --> G["Error: ErrCategoryNotAllowed"]
+    F -- No --> G["Habilita la categoría en room_category (misma tx, D8)"]
+    G --> H
     F -- Sí --> H{"¿Se especificó ocupante (ID o etiqueta)?"}
     H -- No --> I["Error: ErrOccupantRequired"]
     H -- Sí --> J{"¿El ID de ocupante es conocido por la app?"}
@@ -28,7 +29,7 @@ flowchart TD
 
 1. **Rango de horas (`ErrInvalidRange`)**: `checkShift` comprueba que `StartMin < EndMin`, ambos en el intervalo de 0 a 1440 minutos. Si el rango es inconsistente o excede el día, se rechaza inmediatamente con `ErrInvalidRange`.
 2. **Existencia y estado de sala (`ErrNotFound`)**: Se verifica que la sala pertenezca al inquilino y que `IsActive` sea verdadero. Una sala inactiva o inexistente responde `ErrNotFound`.
-3. **Categoría habilitada (`ErrCategoryNotAllowed`)**: `checkRoomHasCategory` comprueba en `room_category` que la sala esté explícitamente autorizada para la especialidad solicitada. Si no lo está, se emite `ErrCategoryNotAllowed`.
+3. **Categoría habilitada (D8)**: `ensureRoomHasCategory` comprueba en `room_category` si la sala ya tiene la especialidad solicitada; si no, la habilita automáticamente dentro de la misma transacción.
 4. **Presencia de ocupante (`ErrOccupantRequired`)**: Todo turno debe identificar al profesional asignado mediante `OccupantId` o `OccupantLabel`. Si ambos están vacíos, se rechaza con `ErrOccupantRequired`.
 5. **Ocupante válido (`ErrUnknownOccupant`)**: Cuando se envía un `OccupantId`, `checkShift` consulta `Deps.Occupants` para confirmar que sea un profesional activo y captura su etiqueta oficial. Si no existe, se rechaza con `ErrUnknownOccupant`.
 6. **Horario de apertura (`ErrOutsideBounds`)**: Para turnos fechados (`SpecificDate`), si la aplicación configuró `Deps.Hours`, se verifica que el turno no sobrepase la hora de apertura o cierre del establecimiento en esa fecha (`ErrOutsideBounds`).

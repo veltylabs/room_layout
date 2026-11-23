@@ -238,13 +238,14 @@ type RoomArtifact struct {
 	Reason string
 	NextMaintenance string
 	Items string
+	DeviceId string
 }
 
 func (m *RoomArtifact) ModelName() string { return "room_artifact" }
 
 func (m *RoomArtifact) Schema() []model.Field { return RoomArtifactModel.Fields }
 
-func (m *RoomArtifact) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.RoomId, &m.Kind, &m.Code, &m.Cell, &m.Status, &m.Reason, &m.NextMaintenance, &m.Items} }
+func (m *RoomArtifact) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.RoomId, &m.Kind, &m.Code, &m.Cell, &m.Status, &m.Reason, &m.NextMaintenance, &m.Items, &m.DeviceId} }
 
 func (m *RoomArtifact) IsNil() bool { return m == nil }
 
@@ -259,6 +260,7 @@ func (m *RoomArtifact) EncodeFields(w model.FieldWriter) {
 	w.String("reason", m.Reason)
 	w.String("next_maintenance", m.NextMaintenance)
 	w.String("items", m.Items)
+	if m.DeviceId != "" { w.String("device_id", m.DeviceId) }
 }
 
 func (m *RoomArtifact) DecodeFields(r model.FieldReader) {
@@ -272,6 +274,7 @@ func (m *RoomArtifact) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("reason"); ok { m.Reason = v }
 	if v, ok := r.String("next_maintenance"); ok { m.NextMaintenance = v }
 	if v, ok := r.String("items"); ok { m.Items = v }
+	if v, ok := r.String("device_id"); ok { m.DeviceId = v }
 }
 
 type RoomArtifactList []*RoomArtifact
@@ -305,6 +308,7 @@ var RoomArtifact_ = struct {
 	Reason string
 	NextMaintenance string
 	Items string
+	DeviceId string
 }{
 	Id: "id",
 	TenantId: "tenant_id",
@@ -316,6 +320,7 @@ var RoomArtifact_ = struct {
 	Reason: "reason",
 	NextMaintenance: "next_maintenance",
 	Items: "items",
+	DeviceId: "device_id",
 }
 
 func ReadOneRoomArtifact(qb *orm.QB, model *RoomArtifact) (*RoomArtifact, error) {
@@ -333,165 +338,6 @@ func ReadAllRoomArtifact(qb *orm.QB) (RoomArtifactList, error) {
 		func(m model.Model) { results = append(results, m.(*RoomArtifact)) },
 	)
 	return results, err
-}
-
-type Equipment struct {
-	Id string
-	TenantId string
-	Name string
-	DeviceId string
-	UpdatedAt time.Nano
-}
-
-func (m *Equipment) ModelName() string { return "room_equipment" }
-
-func (m *Equipment) Schema() []model.Field { return EquipmentModel.Fields }
-
-func (m *Equipment) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.Name, &m.DeviceId, (*int64)(&m.UpdatedAt)} }
-
-func (m *Equipment) IsNil() bool { return m == nil }
-
-func (m *Equipment) EncodeFields(w model.FieldWriter) {
-	if m.Id != "" { w.String("id", m.Id) }
-	w.String("tenant_id", m.TenantId)
-	w.String("name", m.Name)
-	if m.DeviceId != "" { w.String("device_id", m.DeviceId) }
-	if m.UpdatedAt != 0 { w.Int("updated_at", int64(m.UpdatedAt)) }
-}
-
-func (m *Equipment) DecodeFields(r model.FieldReader) {
-	if v, ok := r.String("id"); ok { m.Id = v }
-	if v, ok := r.String("tenant_id"); ok { m.TenantId = v }
-	if v, ok := r.String("name"); ok { m.Name = v }
-	if v, ok := r.String("device_id"); ok { m.DeviceId = v }
-	if v, ok := r.Int("updated_at"); ok { m.UpdatedAt = time.Nano(v) }
-}
-
-type EquipmentList []*Equipment
-
-func (s *EquipmentList) Len() int             { return len(*s) }
-func (s *EquipmentList) At(i int) model.Fielder { return (*s)[i] }
-func (s *EquipmentList) Append() model.Fielder  { v := &Equipment{}; *s = append(*s, v); return v }
-func (s *EquipmentList) IsNil() bool          { return s == nil }
-func (s *EquipmentList) EncodeFields(_ model.FieldWriter) {}
-func (s *EquipmentList) DecodeFields(_ model.FieldReader) {}
-
-func (m *Equipment) Validate(action byte) error {
-	return model.ValidateFields(action, m)
-}
-
-func (*Equipment) Allow() model.Action     { return EquipmentModel.Allow }
-func (*EquipmentList) Allow() model.Action { return EquipmentModel.Allow }
-
-func (m *Equipment) Item() model.Item {
-	return model.Item{ID: m.Id, Label: m.Name}
-}
-
-var Equipment_ = struct {
-	Id string
-	TenantId string
-	Name string
-	DeviceId string
-	UpdatedAt string
-}{
-	Id: "id",
-	TenantId: "tenant_id",
-	Name: "name",
-	DeviceId: "device_id",
-	UpdatedAt: "updated_at",
-}
-
-func ReadOneEquipment(qb *orm.QB, model *Equipment) (*Equipment, error) {
-	err := qb.ReadOne()
-	if err != nil {
-		return nil, err
-	}
-	return model, nil
-}
-
-func ReadAllEquipment(qb *orm.QB) (EquipmentList, error) {
-	var results EquipmentList
-	err := qb.ReadAll(
-		func() model.Model { return &Equipment{} },
-		func(m model.Model) { results = append(results, m.(*Equipment)) },
-	)
-	return results, err
-}
-
-type RoomEquipment struct {
-	TenantId string
-	RoomId string
-	EquipmentId string
-}
-
-func (m *RoomEquipment) ModelName() string { return "room_space_equipment" }
-
-func (m *RoomEquipment) Schema() []model.Field { return RoomEquipmentModel.Fields }
-
-func (m *RoomEquipment) Pointers() []any { return []any{&m.TenantId, &m.RoomId, &m.EquipmentId} }
-
-func (m *RoomEquipment) IsNil() bool { return m == nil }
-
-func (m *RoomEquipment) EncodeFields(w model.FieldWriter) {
-	w.String("tenant_id", m.TenantId)
-	w.String("room_id", m.RoomId)
-	w.String("equipment_id", m.EquipmentId)
-}
-
-func (m *RoomEquipment) DecodeFields(r model.FieldReader) {
-	if v, ok := r.String("tenant_id"); ok { m.TenantId = v }
-	if v, ok := r.String("room_id"); ok { m.RoomId = v }
-	if v, ok := r.String("equipment_id"); ok { m.EquipmentId = v }
-}
-
-type RoomEquipmentList []*RoomEquipment
-
-func (s *RoomEquipmentList) Len() int             { return len(*s) }
-func (s *RoomEquipmentList) At(i int) model.Fielder { return (*s)[i] }
-func (s *RoomEquipmentList) Append() model.Fielder  { v := &RoomEquipment{}; *s = append(*s, v); return v }
-func (s *RoomEquipmentList) IsNil() bool          { return s == nil }
-func (s *RoomEquipmentList) EncodeFields(_ model.FieldWriter) {}
-func (s *RoomEquipmentList) DecodeFields(_ model.FieldReader) {}
-
-func (m *RoomEquipment) Validate(action byte) error {
-	return model.ValidateFields(action, m)
-}
-
-func (*RoomEquipment) Allow() model.Action     { return RoomEquipmentModel.Allow }
-func (*RoomEquipmentList) Allow() model.Action { return RoomEquipmentModel.Allow }
-
-var RoomEquipment_ = struct {
-	TenantId string
-	RoomId string
-	EquipmentId string
-}{
-	TenantId: "tenant_id",
-	RoomId: "room_id",
-	EquipmentId: "equipment_id",
-}
-
-func ReadOneRoomEquipment(qb *orm.QB, model *RoomEquipment) (*RoomEquipment, error) {
-	err := qb.ReadOne()
-	if err != nil {
-		return nil, err
-	}
-	return model, nil
-}
-
-func ReadAllRoomEquipment(qb *orm.QB) (RoomEquipmentList, error) {
-	var results RoomEquipmentList
-	err := qb.ReadAll(
-		func() model.Model { return &RoomEquipment{} },
-		func(m model.Model) { results = append(results, m.(*RoomEquipment)) },
-	)
-	return results, err
-}
-
-func (m *RoomEquipment) SchemaExt() []model.FieldExt {
-	return []model.FieldExt{
-		{Field: RoomEquipmentModel.Fields[1], Ref: "room_space", RefColumn: "id", OnDelete: ""},
-		{Field: RoomEquipmentModel.Fields[2], Ref: "room_equipment", RefColumn: "id", OnDelete: ""},
-	}
 }
 
 type RoomCategory struct {
@@ -868,6 +714,7 @@ func (m *CategoryOption) Validate(action byte) error {
 type OccupantOption struct {
 	Id string
 	Label string
+	Area string
 }
 
 func (m *OccupantOption) ModelName() string { return "occupant_option" }
@@ -876,18 +723,20 @@ func (m *OccupantOption) Wire() bool { return true }
 
 func (m *OccupantOption) Schema() []model.Field { return OccupantOptionModel.Fields }
 
-func (m *OccupantOption) Pointers() []any { return []any{&m.Id, &m.Label} }
+func (m *OccupantOption) Pointers() []any { return []any{&m.Id, &m.Label, &m.Area} }
 
 func (m *OccupantOption) IsNil() bool { return m == nil }
 
 func (m *OccupantOption) EncodeFields(w model.FieldWriter) {
 	if m.Id != "" { w.String("id", m.Id) }
 	if m.Label != "" { w.String("label", m.Label) }
+	if m.Area != "" { w.String("area", m.Area) }
 }
 
 func (m *OccupantOption) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("id"); ok { m.Id = v }
 	if v, ok := r.String("label"); ok { m.Label = v }
+	if v, ok := r.String("area"); ok { m.Area = v }
 }
 
 type OccupantOptionList []*OccupantOption
@@ -900,6 +749,94 @@ func (s *OccupantOptionList) EncodeFields(_ model.FieldWriter) {}
 func (s *OccupantOptionList) DecodeFields(_ model.FieldReader) {}
 
 func (m *OccupantOption) Validate(action byte) error {
+	return model.ValidateFields(action, m)
+}
+
+type DeviceOption struct {
+	Id string
+	Label string
+}
+
+func (m *DeviceOption) ModelName() string { return "device_option" }
+
+func (m *DeviceOption) Wire() bool { return true }
+
+func (m *DeviceOption) Schema() []model.Field { return DeviceOptionModel.Fields }
+
+func (m *DeviceOption) Pointers() []any { return []any{&m.Id, &m.Label} }
+
+func (m *DeviceOption) IsNil() bool { return m == nil }
+
+func (m *DeviceOption) EncodeFields(w model.FieldWriter) {
+	if m.Id != "" { w.String("id", m.Id) }
+	if m.Label != "" { w.String("label", m.Label) }
+}
+
+func (m *DeviceOption) DecodeFields(r model.FieldReader) {
+	if v, ok := r.String("id"); ok { m.Id = v }
+	if v, ok := r.String("label"); ok { m.Label = v }
+}
+
+type DeviceOptionList []*DeviceOption
+
+func (s *DeviceOptionList) Len() int             { return len(*s) }
+func (s *DeviceOptionList) At(i int) model.Fielder { return (*s)[i] }
+func (s *DeviceOptionList) Append() model.Fielder  { v := &DeviceOption{}; *s = append(*s, v); return v }
+func (s *DeviceOptionList) IsNil() bool          { return s == nil }
+func (s *DeviceOptionList) EncodeFields(_ model.FieldWriter) {}
+func (s *DeviceOptionList) DecodeFields(_ model.FieldReader) {}
+
+func (m *DeviceOption) Validate(action byte) error {
+	return model.ValidateFields(action, m)
+}
+
+type DayBlockOption struct {
+	DayOfWeek int64
+	MorningStart int64
+	MorningEnd int64
+	AfternoonStart int64
+	AfternoonEnd int64
+	IsOpen bool
+}
+
+func (m *DayBlockOption) ModelName() string { return "day_block_option" }
+
+func (m *DayBlockOption) Wire() bool { return true }
+
+func (m *DayBlockOption) Schema() []model.Field { return DayBlockOptionModel.Fields }
+
+func (m *DayBlockOption) Pointers() []any { return []any{&m.DayOfWeek, &m.MorningStart, &m.MorningEnd, &m.AfternoonStart, &m.AfternoonEnd, &m.IsOpen} }
+
+func (m *DayBlockOption) IsNil() bool { return m == nil }
+
+func (m *DayBlockOption) EncodeFields(w model.FieldWriter) {
+	if m.DayOfWeek != 0 { w.Int("day_of_week", m.DayOfWeek) }
+	if m.MorningStart != 0 { w.Int("morning_start", m.MorningStart) }
+	if m.MorningEnd != 0 { w.Int("morning_end", m.MorningEnd) }
+	if m.AfternoonStart != 0 { w.Int("afternoon_start", m.AfternoonStart) }
+	if m.AfternoonEnd != 0 { w.Int("afternoon_end", m.AfternoonEnd) }
+	if m.IsOpen { w.Bool("is_open", m.IsOpen) }
+}
+
+func (m *DayBlockOption) DecodeFields(r model.FieldReader) {
+	if v, ok := r.Int("day_of_week"); ok { m.DayOfWeek = v }
+	if v, ok := r.Int("morning_start"); ok { m.MorningStart = v }
+	if v, ok := r.Int("morning_end"); ok { m.MorningEnd = v }
+	if v, ok := r.Int("afternoon_start"); ok { m.AfternoonStart = v }
+	if v, ok := r.Int("afternoon_end"); ok { m.AfternoonEnd = v }
+	if v, ok := r.Bool("is_open"); ok { m.IsOpen = v }
+}
+
+type DayBlockOptionList []*DayBlockOption
+
+func (s *DayBlockOptionList) Len() int             { return len(*s) }
+func (s *DayBlockOptionList) At(i int) model.Fielder { return (*s)[i] }
+func (s *DayBlockOptionList) Append() model.Fielder  { v := &DayBlockOption{}; *s = append(*s, v); return v }
+func (s *DayBlockOptionList) IsNil() bool          { return s == nil }
+func (s *DayBlockOptionList) EncodeFields(_ model.FieldWriter) {}
+func (s *DayBlockOptionList) DecodeFields(_ model.FieldReader) {}
+
+func (m *DayBlockOption) Validate(action byte) error {
 	return model.ValidateFields(action, m)
 }
 
@@ -970,7 +907,7 @@ func (m *DayShift) Validate(action byte) error {
 
 type BoardRoom struct {
 	CategoryId string
-	EquipmentId string
+	ArtifactKind string
 	RoomId string
 	Code string
 	Name string
@@ -992,13 +929,13 @@ func (m *BoardRoom) Wire() bool { return true }
 
 func (m *BoardRoom) Schema() []model.Field { return BoardRoomModel.Fields }
 
-func (m *BoardRoom) Pointers() []any { return []any{&m.CategoryId, &m.EquipmentId, &m.RoomId, &m.Code, &m.Name, &m.FloorName, &m.FloorPosition, &m.CategoryLabels, &m.EquipmentLabels, &m.Status, &m.CurrentOccupantLabel, &m.CurrentUntil, &m.NextStart, &m.NextOccupantLabel, &m.Today} }
+func (m *BoardRoom) Pointers() []any { return []any{&m.CategoryId, &m.ArtifactKind, &m.RoomId, &m.Code, &m.Name, &m.FloorName, &m.FloorPosition, &m.CategoryLabels, &m.EquipmentLabels, &m.Status, &m.CurrentOccupantLabel, &m.CurrentUntil, &m.NextStart, &m.NextOccupantLabel, &m.Today} }
 
 func (m *BoardRoom) IsNil() bool { return m == nil }
 
 func (m *BoardRoom) EncodeFields(w model.FieldWriter) {
 	if m.CategoryId != "" { w.String("category_id", m.CategoryId) }
-	if m.EquipmentId != "" { w.String("equipment_id", m.EquipmentId) }
+	if m.ArtifactKind != "" { w.String("artifact_kind", m.ArtifactKind) }
 	if m.RoomId != "" { w.String("room_id", m.RoomId) }
 	if m.Code != "" { w.String("code", m.Code) }
 	if m.Name != "" { w.String("name", m.Name) }
@@ -1016,7 +953,7 @@ func (m *BoardRoom) EncodeFields(w model.FieldWriter) {
 
 func (m *BoardRoom) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("category_id"); ok { m.CategoryId = v }
-	if v, ok := r.String("equipment_id"); ok { m.EquipmentId = v }
+	if v, ok := r.String("artifact_kind"); ok { m.ArtifactKind = v }
 	if v, ok := r.String("room_id"); ok { m.RoomId = v }
 	if v, ok := r.String("code"); ok { m.Code = v }
 	if v, ok := r.String("name"); ok { m.Name = v }
@@ -1207,35 +1144,6 @@ func (m *Module) MountOperations(reg crud.Registry) {
 		},
 	})
 	reg.AddStoredEntity(crud.StoredEntity{
-		Model: &Equipment{},
-		NewList: func() model.ModelSlice { return &EquipmentList{} },
-		Store: m.StoreEquipment(),
-		Rules: EquipmentModel.Rules,
-		MFA: EquipmentModel.MFA,
-		Create: func(a crud.CurrentUser, tx crud.Tx, rec model.Model) (crud.RuleAnswer, error) {
-			return rec.(*Equipment).Create(a, tx, m)
-		},
-		Update: func(a crud.CurrentUser, tx crud.Tx, old, next model.Model, fields []string) (crud.RuleAnswer, error) {
-			return next.(*Equipment).Update(a, tx, old.(*Equipment), fields, m)
-		},
-		Delete: func(a crud.CurrentUser, tx crud.Tx, rec model.Model) (crud.RuleAnswer, error) {
-			return rec.(*Equipment).Delete(a, tx, m)
-		},
-	})
-	reg.AddStoredEntity(crud.StoredEntity{
-		Model: &RoomEquipment{},
-		NewList: func() model.ModelSlice { return &RoomEquipmentList{} },
-		Store: m.StoreRoomEquipment(),
-		Rules: RoomEquipmentModel.Rules,
-		MFA: RoomEquipmentModel.MFA,
-		Create: func(a crud.CurrentUser, tx crud.Tx, rec model.Model) (crud.RuleAnswer, error) {
-			return rec.(*RoomEquipment).Create(a, tx, m)
-		},
-		Search: func(a crud.CurrentUser, filter model.Model) ([]storage.Condition, error) {
-			return (&RoomEquipment{}).Search(a, filter.(*RoomEquipment), m)
-		},
-	})
-	reg.AddStoredEntity(crud.StoredEntity{
 		Model: &RoomCategory{},
 		NewList: func() model.ModelSlice { return &RoomCategoryList{} },
 		Store: m.StoreRoomCategory(),
@@ -1285,6 +1193,12 @@ func (m *Module) MountOperations(reg crud.Registry) {
 	})
 	reg.AddReadOnlyEntity(&OccupantOption{}, func() model.Model { return &OccupantOption{} }, func(a crud.CurrentUser, args crud.ReadArgs, filter model.Model) (model.ModelSlice, error) {
 		return (&OccupantOption{}).Read(a, filter.(*OccupantOption), args, m)
+	})
+	reg.AddReadOnlyEntity(&DeviceOption{}, func() model.Model { return &DeviceOption{} }, func(a crud.CurrentUser, args crud.ReadArgs, filter model.Model) (model.ModelSlice, error) {
+		return (&DeviceOption{}).Read(a, filter.(*DeviceOption), args, m)
+	})
+	reg.AddReadOnlyEntity(&DayBlockOption{}, func() model.Model { return &DayBlockOption{} }, func(a crud.CurrentUser, args crud.ReadArgs, filter model.Model) (model.ModelSlice, error) {
+		return (&DayBlockOption{}).Read(a, filter.(*DayBlockOption), args, m)
 	})
 	reg.AddReadOnlyEntity(&DayShift{}, func() model.Model { return &DayShift{} }, func(a crud.CurrentUser, args crud.ReadArgs, filter model.Model) (model.ModelSlice, error) {
 		return (&DayShift{}).Read(a, filter.(*DayShift), args, m)

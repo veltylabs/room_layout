@@ -21,15 +21,19 @@ func (m *Icons) IconSvg() *sprite.Sprite {
 		// mapa plegado: el mapa del recinto
 		sprite.Define(svg.Icon(iconMap), viewBox16,
 			sprite.Path("M0 3l5-2v12l-5 2z"), sprite.Path("M6 0.5l5 3v11.5l-5-2.5z"), sprite.Path("M12 3.5l4-3v12l-4 3z")),
-		// puerta: los boxes
-		sprite.Define(svg.Icon(iconRoom), viewBox16,
-			sprite.Path("M6 8h-5v-2h5v-2l3 3-3 3zM16 0v13l-6 3v-3h-6v-4h1v3h5v-9l4-2h-9v4h-1v-5z")),
-		// capas: los pisos
-		sprite.Define(svg.Icon(iconFloor), viewBox16,
-			sprite.Path("M16 5l-8-4-8 4 8 4 8-4zM8 2.328l5.345 2.672-5.345 2.672-5.345-2.672 5.345-2.672zM14.398 7.199l1.602 0.801-8 4-8-4 1.602-0.801 6.398 3.199zM14.398 10.199l1.602 0.801-8 4-8-4 1.602-0.801 6.398 3.199z")),
-		// botiquín: el equipamiento
-		sprite.Define(svg.Icon(iconEquipment), viewBox16,
-			sprite.Path("M14 4h-3v-2c0-0.55-0.45-1-1-1h-4c-0.55 0-1 0.45-1 1v2h-3c-1.1 0-2 0.9-2 2v8c0 1.1 0.9 2 2 2h12c1.1 0 2-0.9 2-2v-8c0-1.1-0.9-2-2-2zM6 2h4v2h-4v-2zM12 11h-3v3h-2v-3h-3v-2h3v-3h2v3h3v2z")),
+
+		// mover: flechas en cruz
+		sprite.Define(svg.Icon(iconMove), viewBox16,
+			sprite.Path("M8 0l3 3h-2v4h4v-2l3 3-3 3v-2h-4v4h2l-3 3-3-3h2v-4h-4v2l-3-3 3-3v2h4v-4h-2l3-3z")),
+		// editar: lápiz
+		sprite.Define(svg.Icon(iconEdit), viewBox16,
+			sprite.Path("M13.5 0a2.5 2.5 0 0 1 2.5 2.5c0 .56-.19 1.08-.5 1.5l-1 1-3.5-3.5 1-1c.42-.31.94-.5 1.5-.5zM1 11.5l-1 4.5 4.5-1 9.25-9.25-3.5-3.5-9.25 9.25z")),
+		// selección múltiple: marco punteado
+		sprite.Define(svg.Icon(iconMulti), viewBox16,
+			sprite.Path("M1 1h4v2h-2v2h-2v-4zM11 1h4v4h-2v-2h-2v-2zM1 11h2v2h2v2h-4v-4zM13 11h2v4h-4v-2h2v-2zM6 1h4v2h-4v-2zM6 13h4v2h-4v-2zM1 6h2v4h-2v-4zM13 6h2v4h-2v-4z")),
+		// eliminar: basurero
+		sprite.Define(svg.Icon(iconTrash), viewBox16,
+			sprite.Path("M2 5v10c0 .55.45 1 1 1h9c.55 0 1-.45 1-1v-10h-11zM5 14h-1v-7h1v7zM7 14h-1v-7h1v7zM9 14h-1v-7h1v7zM11 14h-1v-7h1v7zM13.25 2h-3.25v-1.25c0-.41-.34-.75-.75-.75h-3.5c-.41 0-.75.34-.75.75v1.25h-3.25c-.41 0-.75.34-.75.75v1.25h13v-1.25c0-.41-.34-.75-.75-.75zM9 2h-3v-1h3v1z")),
 	)
 }
 

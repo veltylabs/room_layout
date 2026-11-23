@@ -13,7 +13,7 @@ type LoadOptions struct {
 type Data struct {
 	Floors    []roomlayout.Floor
 	Rooms     []roomlayout.Room
-	Equipment []roomlayout.Equipment
+	Artifacts []roomlayout.RoomArtifact
 	Shifts    []roomlayout.RoomShift
 }
 
@@ -65,26 +65,23 @@ func Load(m *roomlayout.Module, tenantID string, opts ...LoadOptions) (Data, err
 		return Data{}, err
 	}
 
-	// 3. Create 3 Equipment
-	eq1, err := m.SaveEquipment(roomlayout.Equipment{TenantId: tenantID, Name: "Impresora"})
-	if err != nil {
-		return Data{}, err
+	// 3. Equipos ubicados en cada espacio (artefactos del mapa)
+	var artifacts []roomlayout.RoomArtifact
+	for _, a := range []roomlayout.RoomArtifact{
+		{RoomId: r101.Id, Kind: roomlayout.ArtifactPrinter, Code: "IMP-01", Cell: "B2"},
+		{RoomId: r101.Id, Kind: roomlayout.ArtifactECG, Code: "ECG-01", Cell: "C2"},
+		{RoomId: r102.Id, Kind: roomlayout.ArtifactPrinter, Code: "IMP-02", Cell: "B5"},
+		{RoomId: r103.Id, Kind: roomlayout.ArtifactChair, Code: "SD-01", Cell: "B8"},
+		{RoomId: r201.Id, Kind: roomlayout.ArtifactECG, Code: "ECG-02", Cell: "B2"},
+		{RoomId: r202.Id, Kind: roomlayout.ArtifactPrinter, Code: "IMP-03", Cell: "B5"},
+	} {
+		a.TenantId, a.Status = tenantID, roomlayout.ArtifactStatusOk
+		saved, err := m.SaveRoomArtifact(a)
+		if err != nil {
+			return Data{}, err
+		}
+		artifacts = append(artifacts, saved)
 	}
-	eq2, err := m.SaveEquipment(roomlayout.Equipment{TenantId: tenantID, Name: "Electrocardiógrafo"})
-	if err != nil {
-		return Data{}, err
-	}
-	eq3, err := m.SaveEquipment(roomlayout.Equipment{TenantId: tenantID, Name: "Camilla ginecológica"})
-	if err != nil {
-		return Data{}, err
-	}
-
-	// Assign Equipment
-	_ = m.SetRoomEquipment(tenantID, r101.Id, []string{eq1.Id, eq2.Id})
-	_ = m.SetRoomEquipment(tenantID, r102.Id, []string{eq1.Id})
-	_ = m.SetRoomEquipment(tenantID, r103.Id, []string{eq3.Id})
-	_ = m.SetRoomEquipment(tenantID, r201.Id, []string{eq2.Id})
-	_ = m.SetRoomEquipment(tenantID, r202.Id, []string{eq1.Id, eq3.Id})
 
 	// Assign Categories if present
 	if len(catIDs) >= 2 {
@@ -132,7 +129,7 @@ func Load(m *roomlayout.Module, tenantID string, opts ...LoadOptions) (Data, err
 	data := Data{
 		Floors:    []roomlayout.Floor{f1, f2},
 		Rooms:     []roomlayout.Room{r101, r102, r103, r201, r202},
-		Equipment: []roomlayout.Equipment{eq1, eq2, eq3},
+		Artifacts: artifacts,
 		Shifts:    shifts,
 	}
 

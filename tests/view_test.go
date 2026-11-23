@@ -25,12 +25,6 @@ func TestPresenterViewsCoverage(t *testing.T) {
 		t.Fatalf("NewRoomView returned nil")
 	}
 	vRoom.Reload(noopDone)
-
-	vEq := roomlayout.NewEquipmentView(caller)
-	if vEq == nil {
-		t.Fatalf("NewEquipmentView returned nil")
-	}
-	vEq.Reload(noopDone)
 }
 
 func TestItemsDeclaredOnFields(t *testing.T) {
@@ -42,11 +36,6 @@ func TestItemsDeclaredOnFields(t *testing.T) {
 	r := &roomlayout.Room{Id: "2", Code: "B-101", Name: "Box 101"}
 	if item := r.Item(); item.Label != "B-101" || item.Description != "Box 101" || item.ID != "2" {
 		t.Fatalf("invalid room Item: %+v", item)
-	}
-
-	eq := &roomlayout.Equipment{Id: "3", Name: "Impresora"}
-	if item := eq.Item(); item.Label != "Impresora" || item.ID != "3" {
-		t.Fatalf("invalid equipment Item: %+v", item)
 	}
 
 	sForm1 := &roomlayout.RoomShiftForm{Id: "4", DayOfWeek: roomlayout.WeekdayMonday, Start: "09:00", End: "13:00", OccupantLabel: "Doc"}

@@ -26,8 +26,6 @@ func Migrate(conn ddl.Execer, c ddl.Compiler) error {
 		&roomlayout.Floor{},
 		&roomlayout.Room{},
 		&roomlayout.RoomArtifact{},
-		&roomlayout.Equipment{},
-		&roomlayout.RoomEquipment{},
 		&roomlayout.RoomCategory{},
 		&roomlayout.RoomShift{},
 		&roomlayout.RoomShiftCancellation{},
