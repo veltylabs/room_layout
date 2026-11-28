@@ -14,7 +14,29 @@ const (
 // String escribe la celda como "columna,fila"; es el formato de RoomArtifact.Cell.
 //
 // Ejemplo: Cell{Col: 7, Row: 1}.String() → "7,1"
-func (c Cell) String() string { return fmt.Sprint(c.Col) + coordSep + fmt.Sprint(c.Row) }
+func (c Cell) String() string { return itoaCell(c.Col) + coordSep + itoaCell(c.Row) }
+
+func itoaCell(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	var buf [20]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		buf[i] = '-'
+	}
+	return string(buf[i:])
+}
 
 // ParseCell lee una celda escrita con Cell.String; ok es false si el texto no es una celda.
 func ParseCell(s string) (c Cell, ok bool) {
@@ -115,17 +137,31 @@ func rowFree(free func(col, row int) bool, col, row, w int) bool {
 
 // positives lee exactamente n enteros ≥ 1 separados por coma.
 func positives(s string, n int) ([]int, bool) {
-	parts := fmt.Convert(s).Split(coordSep)
-	if len(parts) != n {
-		return nil, false
-	}
-	out := make([]int, n)
-	for i, p := range parts {
-		v, err := fmt.Convert(p).Int()
-		if err != nil || v < 1 {
+	out := make([]int, 0, n)
+	start := 0
+	for i := 0; i <= len(s); i++ {
+		if i < len(s) && s[i] != coordSep[0] {
+			continue
+		}
+		if i == start {
 			return nil, false
 		}
-		out[i] = v
+		v := 0
+		for j := start; j < i; j++ {
+			c := s[j]
+			if c < '0' || c > '9' {
+				return nil, false
+			}
+			v = v*10 + int(c-'0')
+		}
+		if v < 1 {
+			return nil, false
+		}
+		out = append(out, v)
+		start = i + 1
+	}
+	if len(out) != n {
+		return nil, false
 	}
 	return out, true
 }

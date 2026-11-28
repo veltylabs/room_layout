@@ -8,7 +8,7 @@ import (
 
 // firstRow responde la primera fila que cumple conds y si existe alguna.
 //
-// Ejemplo: row, found, err := firstRow(tx, func() model.Model { return &Room{} }, storage.Eq(Room_.Code, "B-101"))
+// Ejemplo: row, found, err := firstRow(tx, func() model.Model { return &Room{} }, storage.Eq(Room_.Name, "Box 1"))
 func firstRow(tx crud.Tx, newRow func() model.Model, conds ...storage.Condition) (model.Model, bool, error) {
 	var first model.Model
 	err := tx.ReadAll(newRow, crud.Query{Conditions: conds, Limit: 1}, func(r model.Model) {

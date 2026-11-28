@@ -35,3 +35,12 @@ type DeviceReader interface {
 type OccupantAreaReader interface {
 	OccupantAreas(tenantID string) ([]fmt.KeyValue, error)
 }
+
+// OccupantByUserReader encuentra el ocupante (profesional) asociado a una cuenta de usuario, para que con
+// model.SeesOwnRecords vea solo sus espacios y gestione solo sus propios turnos (D16). Es opcional; la app conecta
+// staff_manager (que implementa StaffByUser).
+//
+// Ejemplo: occID, _, _, ok, err := r.StaffByUser(tenantID, userID)
+type OccupantByUserReader interface {
+	StaffByUser(tenantID, userID string) (occupantID, name, area string, found bool, err error)
+}

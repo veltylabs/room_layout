@@ -24,8 +24,8 @@ func santiagoAt(t *testing.T, date string, hour, minute int) time.Unix {
 func TestRoomOfOccupant(t *testing.T) {
 	env := newTestEnv("tenantA")
 	f, _ := env.mod.SaveFloor(roomlayout.Floor{TenantId: "tenantA", Name: "Piso 1"})
-	box1, _ := env.mod.SaveRoom(roomlayout.Room{TenantId: "tenantA", FloorId: f.Id, Code: "B1", Name: "Box 1", IsActive: true})
-	box2, _ := env.mod.SaveRoom(roomlayout.Room{TenantId: "tenantA", FloorId: f.Id, Code: "B2", Name: "Box 2", IsActive: true})
+	box1, _ := env.mod.SaveRoom(roomlayout.Room{TenantId: "tenantA", FloorId: f.Id, Name: "Box 1", IsActive: true})
+	box2, _ := env.mod.SaveRoom(roomlayout.Room{TenantId: "tenantA", FloorId: f.Id, Name: "Box 2", IsActive: true})
 	for _, r := range []string{box1.Id, box2.Id} {
 		if err := env.mod.SetRoomCategories("tenantA", r, []string{"cat1"}); err != nil {
 			t.Fatal(err)

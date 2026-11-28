@@ -32,9 +32,9 @@ func (r *RootView) RenderCSS() *css.Stylesheet {
 		Part(PartSeg, style.Row(style.Space1)).
 		Part(PartSegItem, style.Button(style.Subtle)).
 		When(widget.Selected, PartSegItem, style.As(style.AccentInverse)).
-		Part(PartColumns, style.Sidebar(style.SideEnd, style.RailWide, style.Space4)).
+		Part(PartColumns, style.Split(style.SplitTwoThirds, style.Space4)).
 		Part(PartContent, style.Stack(style.Space3)).
-		Part(PartAside, style.Stack(style.Space4), style.Width(style.Compact)).
+		Part(PartAside, style.Stack(style.Space4)).
 		// «Operación»: todos los pisos lado a lado, dos a la vista si la pantalla lo permite y uno en el teléfono; el
 		// tercero queda a un desliz (D2 de ROOM_MAP_MASTER_PLAN, como la referencia de diseño).
 		Part(PartHelpLine, style.Row(style.Space3), style.FontSize(style.TextSm), style.Glyph(style.Subtle)).
@@ -48,19 +48,26 @@ func (r *RootView) RenderCSS() *css.Stylesheet {
 		Part(PartSwatchBox, style.IconBox(style.IconSm), style.Round(style.RadiusSm), style.As(style.Highlight)).
 		Part(PartSwatchShared, style.IconBox(style.IconSm), style.Round(style.RadiusSm), style.As(style.Inset)).
 		Part(PartSwatchStore, style.IconBox(style.IconSm), style.Round(style.RadiusSm), style.As(style.AccentWash)).
+		Part(PartSwatchLeased, style.IconBox(style.IconSm), style.Round(style.RadiusSm), style.As(style.AccentOutline)).
 		Part(PartSwatchFree, style.IconBox(style.IconSm), style.Round(style.RadiusSm), style.As(style.Field)).
 		Part(PartItem, style.Row(style.Space2), style.Pad(style.Space2), style.Round(style.RadiusMd), style.As(style.Panel), style.Interactive(style.Panel), style.SkipOffscreen()).
 		When(widget.Selected, PartItem, style.As(style.AccentWash)).
 		Part(PartItemInfo, style.Stack(style.SpaceNone), style.Grow()).
-		Part(PartItemMeta, style.FontSize(style.TextXs)).
 		Part(PartItemName, style.Grow(), style.FontWeight(style.WeightMedium)).
 		Part(PartGridField, style.Row(style.Space1), style.CenterContent()).
 		Part(PartRoomName, style.FontSize(style.TextXs), style.FontWeight(style.WeightBold)).
-		Part(PartMiniWeek, style.FixedGrid(6, style.Space1), style.Width(style.Full)).
-		Part(PartMiniCell, style.As(style.Inset), style.Round(style.RadiusSm), style.Pad(style.Space1)).
+		Part(PartMiniWeek, style.FixedGrid(6, style.SpaceNone)).
+		Part(PartMiniCell, style.As(style.Inset), style.Round(style.RadiusSm), style.PadEdge(style.EdgeTop, style.Space1)).
 		When(widget.Selected, PartMiniCell, style.As(style.Primary)).
 		Part(PartAssignGrid, style.Stack(style.Space2)).
 		Part(PartAssignRow, style.Row(style.Space2)).
+		Part(PartAlertsList, style.Stack(style.Space2), style.Capped(style.ExtentHalf), style.Scroll()).
+		Part(PartAlertDot, style.IconBox(style.IconSm), style.Round(style.RadiusFull), style.As(style.Danger)).
+		Part(PartWeekGrid, style.Stack(style.Space1), style.Width(style.Full)).
+		Part(PartWeekSlot, style.Stack(style.Space1), style.Pad(style.Space1), style.Round(style.RadiusMd), style.As(style.Highlight), style.FontSize(style.TextXs)).
+		Part(PartWeekSlotBad, style.Stack(style.Space1), style.Pad(style.Space1), style.Round(style.RadiusMd), style.As(style.DangerWash), style.FontSize(style.TextXs)).
+		Part(PartWeekFree, style.Row(style.Space1), style.Pad(style.Space2), style.Round(style.RadiusMd), style.As(style.Field), style.Interactive(style.Field), style.FontSize(style.TextXs)).
+		Part(PartGuide, style.Row(style.Space2), style.Pad(style.Space2), style.Round(style.RadiusMd), style.As(style.Highlight), style.FontSize(style.TextSm)).
 		Part(PartBoxBar, style.Row(style.Space1), style.OneLine(), style.Width(style.Content), style.As(style.Panel), style.Round(style.RadiusMd), style.Pad(style.Space1), style.Raise(style.Floating)).
 		Part(PartBoxBtn, style.Row(style.SpaceNone), style.CenterContent(), style.KeepSize(), style.Pad(style.Space1), style.Round(style.RadiusSm), style.As(style.Subtle), style.Interactive(style.Subtle)).
 		When(widget.Selected, PartBoxBtn, style.As(style.AccentInverse)).

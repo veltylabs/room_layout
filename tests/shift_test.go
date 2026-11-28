@@ -13,7 +13,6 @@ func TestSaveShiftValidationAndOccupantSnapshot(t *testing.T) {
 	r, _ := env.mod.SaveRoom(roomlayout.Room{
 		TenantId: "tenantA",
 		FloorId:  f.Id,
-		Code:     "R101",
 		Name:     "Room 101",
 		IsActive: true,
 	})

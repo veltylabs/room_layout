@@ -52,22 +52,6 @@ func (s *Stage3Artefactos) Render() *dom.Element {
 	// Left: Content (Floor Slider)
 	content := html.Div().Class(clsContent)
 
-	if s.IsPlacing {
-		kindName := artifactKindLabel(s.PlacingKind)
-		banner := html.Div().Class("rm-banner-draft").
-			Child(
-				html.Span().Class("rm-draft-title").
-					Text("📍 "+kindName+" · "+lang.Translate("Touch a free cell inside a room to place it").String()),
-				html.Button().Class(clsButton).
-					Text("✕ "+lang.Translate("Cancel").String()).
-					OnClick(func(dom.Event) {
-						s.IsPlacing = false
-						root.Refresh()
-					}),
-			)
-		content.Child(banner)
-	}
-
 	s.sliderNodes = dom.NewNodes(s.buildFloorCards()...)
 	slider := html.Div().Class(clsFloorStrip).BindChildren(s.sliderNodes)
 
@@ -178,8 +162,8 @@ func (s *Stage3Artefactos) floorTokenElements(floorID string) []*dom.Element {
 			continue
 		}
 		artifact := art
-		tokEl := html.Div().Class("tok").
-			Attr("title", artifact.Code+" ("+artifactKindLabel(artifact.Kind)+")").
+		tokEl := html.Div().Class("tok", clsArtifact).
+			Attr("title", root.artifactName(artifact)).
 			Child(html.Span().Class("tok-code").Text(artifactKindCode(artifact.Kind)))
 
 		tokStyle := "z-index: 3; position: relative; place-self: center; pointer-events: none; width: 24px; height: 24px; border-radius: 50%; font-weight: 800; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--color-background); border: 2px solid var(--color-primary); color: var(--color-primary); box-shadow: 0 1px 4px rgba(0,0,0,0.3);"
@@ -222,7 +206,7 @@ func (s *Stage3Artefactos) buildFloorCards() []*dom.Element {
 			)
 
 		gridStyle := boardGridStyle(root.Cols, root.Rows, false) + " cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;"
-		gridEl := applyStyle(html.Div().Class("grid"), gridStyle)
+		gridEl := applyStyle(html.Div().Class("grid", clsBoard), gridStyle)
 		for _, rect := range floorSurfaceRects(fl, root.Rooms, "", plain) {
 			gridEl.Child(rect)
 		}
@@ -252,16 +236,9 @@ func (s *Stage3Artefactos) buildFloorCards() []*dom.Element {
 						}
 					}
 				}
-				codeCount := 1
-				for _, a := range root.Artifacts {
-					if a.Kind == s.PlacingKind {
-						codeCount++
-					}
-				}
-				code := artifactKindCode(s.PlacingKind) + "-" + fmt.Sprintf("%02d", codeCount)
 				s.IsPlacing = false
 				root.saveArtifact(ArtifactData{
-					RoomID: room.ID, FloorID: fl.ID, Kind: s.PlacingKind, Code: code, Cell: coord, Status: StatusOk,
+					RoomID: room.ID, FloorID: fl.ID, Kind: s.PlacingKind, Cell: coord, Status: StatusOk,
 				})
 				return
 			}
@@ -385,9 +362,9 @@ func (s *Stage3Artefactos) endArtifactDrag(floorID string) {
 }
 
 func catalogItem(kind, code string, s *Stage3Artefactos, root *RootView) *dom.Element {
-	btn := html.Button().Class("btn-cat")
+	btn := html.Button().Class(clsItem).Attr("type", "button").Attr("name", ButtonPlace(kind))
 	if s.IsPlacing && s.PlacingKind == kind {
-		btn.Class("btn-cat", "on")
+		btn.SetState(widget.Selected) // elegido: el próximo toque en una celda libre lo ubica
 	}
 	btn.Child(
 		html.Span().Class("ic").Text(code+" · "),
@@ -464,13 +441,10 @@ func setArtifactStatus(root *RootView, a ArtifactData, status, defaultReason str
 	root.saveArtifact(a)
 }
 
-// fieldDeviceID es el nombre del selector de equipo de red: el mismo del campo del modelo (RoomArtifact.device_id).
-const fieldDeviceID = "device_id"
-
 // networkDeviceField es «Equipo de red»: cuál computador o impresora de device_manager es este artefacto. Al elegirlo
 // se guarda, y quien tiene turno en este espacio puede entrar desde ese PC.
 func networkDeviceField(root *RootView, art ArtifactData) *dom.Element {
-	sel := dom.NewElement("select").Class(clsInput).Attr("name", fieldDeviceID)
+	sel := dom.NewElement("select").Class(clsInput).Attr("name", FieldDeviceID)
 	none := html.Option("", lang.Translate("Not linked").String())
 	if art.DeviceID == "" {
 		none.Attr("selected", "")
@@ -540,7 +514,7 @@ func (s *Stage3Artefactos) asideContent() []*dom.Element {
 							Child(html.Span().Text(artifactKindCode(selectedArt.Kind))),
 						html.Div().Class("rm-sel-details").
 							Child(
-								html.Strong().Text(selectedArt.Code+" · "+artifactKindLabel(selectedArt.Kind)),
+								html.Strong().Text(root.artifactName(*selectedArt)),
 								html.Span().Class(clsField).Text(lang.Translate("Location").String()+": "+roomName+" ("+selectedArt.Cell+")"),
 							),
 					),
@@ -579,6 +553,19 @@ func (s *Stage3Artefactos) asideContent() []*dom.Element {
 					),
 			)
 
+		leased := html.Input("checkbox").Attr("aria-label", lang.Translate("Leased").String())
+		if selectedArt.Leased {
+			leased.Attr("checked", "checked")
+		}
+		inspectorPanel.Child(html.Label().Class(clsField).Child(
+			leased.OnChange(func(dom.Event) {
+				a := *selectedArt
+				a.Leased = !a.Leased
+				root.saveArtifact(a)
+			}),
+			html.Span().Text(lang.Translate("Leased").String()+" — "+lang.Translate("belongs to a third party that provides a service here").String()),
+		))
+
 		if roomlayout.KindHasNetwork(selectedArt.Kind) {
 			inspectorPanel.Child(networkDeviceField(root, *selectedArt))
 		}
@@ -613,6 +600,7 @@ func (s *Stage3Artefactos) asideContent() []*dom.Element {
 		Child(
 			html.Span().Class(clsPanelTitle).Text(lang.Translate("Equipment catalog").String()),
 			html.P().Class(clsField).Text(lang.Translate("Touch an item to place it on the map").String()+":"),
+			placingHint(s, root),
 			html.Div().Class("cat").
 				Child(
 					catalogItem(ArtifactAgenda, "AG", s, root),
@@ -628,4 +616,21 @@ func (s *Stage3Artefactos) asideContent() []*dom.Element {
 
 	out = append(out, catalogPanel)
 	return out
+}
+
+// placingHint dice, en el panel que se arma de nuevo en cada Refresh, qué equipo se está ubicando y cómo cancelarlo;
+// sin equipo elegido es un nodo vacío.
+func placingHint(s *Stage3Artefactos, root *RootView) *dom.Element {
+	hint := html.Div()
+	if !s.IsPlacing {
+		return hint
+	}
+	return hint.Class(clsItem).Child(
+		html.Span().Class(clsItemName).Text(artifactKindLabel(s.PlacingKind)+": "+lang.Translate("Touch a free cell inside a room to place it").String()),
+		html.Button().Class(clsButton).Attr("type", "button").Text(lang.Translate("Cancel").String()).
+			OnClick(func(dom.Event) {
+				s.IsPlacing = false
+				root.Refresh()
+			}),
+	)
 }

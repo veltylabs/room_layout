@@ -59,7 +59,7 @@ func (s *Stage1Planta) Render() *dom.Element {
 	s.sliderNodes = dom.NewNodes(s.buildFloorCards()...)
 	slider := html.Div().Class(clsFloorStrip).BindChildren(s.sliderNodes)
 
-	addFloor := html.Button().Class(clsSmallButton).Attr("type", "button").
+	addFloor := html.Button().Class(clsSmallButton).Attr("type", "button").Attr("name", ButtonAddFloor).
 		Text("+ " + lang.Translate("Add floor").String()).
 		OnClick(func(dom.Event) {
 			root.AddFloor(lang.Translate("Floor", len(root.Floors)+1).String())
@@ -70,14 +70,6 @@ func (s *Stage1Planta) Render() *dom.Element {
 	layout.Child(header, stageHelp("Touch or drag over the grid to mark or clear usable cells."), slider, tools)
 
 	return layout
-}
-
-func numLabels(n int) []*dom.Element {
-	out := make([]*dom.Element, n)
-	for i := 0; i < n; i++ {
-		out[i] = html.Span().Text(fmt.Sprint(i + 1))
-	}
-	return out
 }
 
 func (s *Stage1Planta) RebuildFloors() {
@@ -96,8 +88,8 @@ func (s *Stage1Planta) RebuildFloors() {
 			for idx, fIdx := range root.shownFloors() {
 				l := s.habLayers[idx]
 				l.hab.Set(rectElements(root.Floors[fIdx].HabitableCells, habRectStyle))
-				l.colNodes.Set(numLabels(root.Cols))
-				l.rowNodes.Set(numLabels(root.Rows))
+				l.colNodes.Set(axisLabels(root.Cols, 15))
+				l.rowNodes.Set(axisLabels(root.Rows, 20))
 			}
 			root.Refresh()
 			return
@@ -134,8 +126,8 @@ func (s *Stage1Planta) buildFloorCards() []*dom.Element {
 			)
 
 		habNodes := dom.NewNodes(rectElements(f.HabitableCells, habRectStyle)...)
-		colNodes := dom.NewNodes(numLabels(root.Cols)...)
-		rowNodes := dom.NewNodes(numLabels(root.Rows)...)
+		colNodes := dom.NewNodes(axisLabels(root.Cols, 15)...)
+		rowNodes := dom.NewNodes(axisLabels(root.Rows, 20)...)
 		s.habLayers = append(s.habLayers, floorHabLayer{floorID: f.ID, hab: habNodes, colNodes: colNodes, rowNodes: rowNodes})
 
 		endDrag := func() {
@@ -152,7 +144,7 @@ func (s *Stage1Planta) buildFloorCards() []*dom.Element {
 				return fmt.Sprintf("calc(100%% / %d) calc(100%% / %d)", root.Cols, root.Rows)
 			})
 
-		board := applyStyle(html.Div().Class("grid"), boardGridStyle(root.Cols, root.Rows, true)).
+		board := applyStyle(html.Div().Class("grid", clsBoard), boardGridStyle(root.Cols, root.Rows, true)).
 			BindStylePropFunc("grid-template-columns", func() string {
 				_ = root.VerSig.Get()
 				return fmt.Sprintf("repeat(%d, minmax(0, 1fr))", root.Cols)
@@ -218,21 +210,25 @@ func (s *Stage1Planta) buildFloorCards() []*dom.Element {
 			OnPointerUp(func(dom.Event) { endDrag() }).
 			OnPointerLeave(func(dom.Event) { endDrag() })
 
-		colLabels := applyStyle(html.Div(), "display: grid; font-size: 10px; font-weight: 700; color: var(--color-muted); text-align: center; line-height: 16px;").
+		colLabels := applyStyle(html.Div(), colLabelsStyle).
 			BindStylePropFunc("grid-template-columns", func() string {
 				_ = root.VerSig.Get()
 				return fmt.Sprintf("repeat(%d, minmax(0, 1fr))", root.Cols)
 			}).
 			BindChildren(colNodes)
 
-		rowLabels := applyStyle(html.Div(), "display: grid; font-size: 10px; font-weight: 700; color: var(--color-muted); align-items: center; text-align: center;").
+		rowLabels := applyStyle(html.Div(), rowLabelsStyle).
 			BindStylePropFunc("grid-template-rows", func() string {
 				_ = root.VerSig.Get()
 				return fmt.Sprintf("repeat(%d, minmax(0, 1fr))", root.Rows)
 			}).
 			BindChildren(rowNodes)
 
-		frame := applyStyle(html.Div(), "display: grid; grid-template-columns: 20px 1fr; grid-template-rows: 16px 1fr; gap: 4px; align-items: stretch;").
+		frame := applyStyle(html.Div(), numberedFrameStyle(root.Cols, root.Rows)).
+			BindStylePropFunc("max-width", func() string {
+				_ = root.VerSig.Get()
+				return fmt.Sprintf("calc(%s * %d / %d + 21px)", boardMaxHeight, root.Cols, root.Rows)
+			}).
 			Child(html.Span(), colLabels, rowLabels, board)
 
 		cardFooter := html.Div().Class(clsFooter).

@@ -37,8 +37,8 @@ const (
 )
 
 // artifactColumns son las columnas que guarda una edición de un artefacto (todo menos id y tenant).
-var artifactColumns = []string{RoomArtifact_.RoomId, RoomArtifact_.Kind, RoomArtifact_.Code, RoomArtifact_.Cell, RoomArtifact_.Status,
-	RoomArtifact_.Reason, RoomArtifact_.NextMaintenance, RoomArtifact_.Items, RoomArtifact_.DeviceId}
+var artifactColumns = []string{RoomArtifact_.RoomId, RoomArtifact_.Kind, RoomArtifact_.Cell, RoomArtifact_.Status,
+	RoomArtifact_.Reason, RoomArtifact_.NextMaintenance, RoomArtifact_.Items, RoomArtifact_.DeviceId, RoomArtifact_.Leased}
 
 // SaveRoomArtifact guarda o actualiza un artefacto ubicado en el mapa de una sala.
 //

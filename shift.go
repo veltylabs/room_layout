@@ -42,6 +42,40 @@ func (m *Module) SaveShift(tenantID string, f RoomShiftForm) (RoomShift, error) 
 	return cand, nil
 }
 
+// ImportShift guarda un turno nuevo traído de otro sistema con las mismas reglas que SaveShift, salvo una: puede pisarse
+// con otro turno de la misma sala. Ese choque no se esconde: ShiftConflicts lo encuentra y el mapa lo muestra en rojo
+// en «Alertas» para que se corrija a mano (D15). Solo lo usa una importación; la pantalla usa SaveShift.
+//
+// Ejemplo: shift, err := m.ImportShift(tenantID, RoomShiftForm{RoomId: roomID, CategoryId: catID, OccupantId: staffID, DayOfWeek: "1", Start: "09:00", End: "13:00"})
+func (m *Module) ImportShift(tenantID string, f RoomShiftForm) (RoomShift, error) {
+	store, err := m.storeFor(tenantID)
+	if err != nil {
+		return RoomShift{}, err
+	}
+	f.Id = ""
+	f.OccupantLabel = fmt.TrimSpace(f.OccupantLabel)
+	if err := model.ValidateFields(byte(model.Create), &f); err != nil {
+		return RoomShift{}, err
+	}
+	cand, err := formToShift(f)
+	if err != nil {
+		return RoomShift{}, err
+	}
+	err = store.Atomic(func(tx crud.Tx) error {
+		if err := m.checkShiftRules(tx, tenantID, &cand, false); err != nil {
+			return err
+		}
+		cand.UpdatedAt = m.now()
+		cand.Id = m.deps.IDs.NewID()
+		return tx.Create(&cand)
+	})
+	if err != nil {
+		return RoomShift{}, err
+	}
+	m.publish(TopicShiftSaved, &cand)
+	return cand, nil
+}
+
 // ListRoomShifts responde la lista de turnos activos asignados a una sala.
 //
 // Ejemplo: list, err := m.ListRoomShifts(tenantID, roomID)

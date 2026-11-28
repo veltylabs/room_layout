@@ -16,10 +16,10 @@ func floorBefore(a, b Floor) bool {
 	return a.Name < b.Name
 }
 
-// sortRoomsByCode ordena las salas por código.
-func sortRoomsByCode(list []Room) {
+// sortRoomsByName ordena las salas por nombre.
+func sortRoomsByName(list []Room) {
 	for i := 1; i < len(list); i++ {
-		for j := i; j > 0 && list[j].Code < list[j-1].Code; j-- {
+		for j := i; j > 0 && list[j].Name < list[j-1].Name; j-- {
 			list[j], list[j-1] = list[j-1], list[j]
 		}
 	}

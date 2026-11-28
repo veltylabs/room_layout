@@ -32,6 +32,7 @@ const (
 	TopicFloorDeleted             = "room_layout.floor.deleted"
 	TopicRoomSaved                = "room_layout.room.saved"
 	TopicRoomDeactivated          = "room_layout.room.deactivated"
+	TopicRoomDeleted              = "room_layout.room.deleted"
 	TopicShiftSaved               = "room_layout.shift.saved"
 	TopicShiftDeleted             = "room_layout.shift.deleted"
 	TopicShiftOccurrenceCancelled = "room_layout.shift.occurrence_cancelled"
@@ -45,7 +46,8 @@ const (
 const (
 	ErrNotFound           model.NotFound = "not found"
 	ErrTenantRequired     model.Invalid  = "tenant id is required"
-	ErrCodeAlreadyExists  model.Conflict = "code already exists for a room in this tenant"
+	ErrNameAlreadyExists  model.Conflict = "another active space already has that name"
+	ErrRoomInUse          model.Conflict = "the space has shifts or equipment: deactivate it instead"
 	ErrFloorInUse         model.Conflict = "floor still has rooms"
 	ErrInvalidRange       model.Invalid  = "start must be before end, both within 00:00 and 24:00"
 	ErrInvalidDate        model.Invalid  = "invalid date, expected YYYY-MM-DD"
@@ -62,6 +64,7 @@ const (
 	ErrNotWeekly          model.Invalid  = "only a weekly shift can have one occurrence cancelled"
 	ErrBlankName          model.Invalid  = "the name cannot be blank"
 	ErrFieldNotEditable   model.Invalid  = "this field cannot be changed"
+	ErrNotOwnShift        model.Invalid  = "you can only manage your own shifts"
 )
 
 var FloorModel = model.Definition{
@@ -91,18 +94,18 @@ var RoomModel = model.Definition{
 	Allow: model.Create | model.Read | model.Update | model.Delete,
 	Rules: model.Rules{
 		Create: model.AddMyBusinessRule,
-		Read:   model.HaveNoBusinessRule,
+		Read:   model.AddMyBusinessRule,
 		Update: model.AddMyBusinessRule,
-		Delete: model.HaveNoBusinessRule,
+		Delete: model.AddMyBusinessRule,
 	},
 	Fields: model.Fields{
-		{Name: "room_type", Type: model.Text()},
+		{Name: "room_type", Type: model.Text()}, // tipo de espacio que define la app (p. ej. "box", "shared", "store", "leased")
 		{Name: "cells", Type: model.Text()},
 		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
 		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
 		{Name: "floor_id", Type: input.Select(), Label: "Floor", Ref: &FloorModel, DB: &model.FieldDB{RefColumn: "id"}, NotNull: true, Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'-', '_'}}},
-		{Name: "code", Type: input.Text(), Label: "Code", Item: model.ItemLabel, NotNull: true, Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'-'}, Minimum: 1, Maximum: 20}},
-		{Name: "name", Type: input.Text(), Label: "Name", Item: model.ItemDescription, NotNull: true, Permitted: model.Permitted{Minimum: 1, Maximum: 120}},
+		// El nombre identifica el espacio ante las personas: único entre los activos del tenant (sin código aparte, D19).
+		{Name: "name", Type: input.Text(), Label: "Name", Item: model.ItemLabel, NotNull: true, Permitted: model.Permitted{Minimum: 1, Maximum: 120}},
 		{Name: "notes", Type: input.Textarea(), Label: "Notes", OmitEmpty: true},
 		{Name: "is_active", Type: input.Checkbox(), Label: "Active"},
 		{Name: "updated_at", Type: model.NanoTime(), OmitEmpty: true, ServerOnly: true},
@@ -122,8 +125,7 @@ var RoomArtifactModel = model.Definition{
 		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
 		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
 		{Name: "room_id", Type: model.Text(), NotNull: true},
-		{Name: "kind", Type: model.Text(), NotNull: true, Item: model.ItemDescription},
-		{Name: "code", Type: model.Text(), NotNull: true, Item: model.ItemLabel},
+		{Name: "kind", Type: model.Text(), NotNull: true, Item: model.ItemLabel},
 		{Name: "cell", Type: model.Text(), NotNull: true},
 		{Name: "status", Type: model.Text(), NotNull: true},
 		{Name: "reason", Type: model.Text()},
@@ -133,6 +135,9 @@ var RoomArtifactModel = model.Definition{
 		// tiene red (un gastroscopio). Con él, quien tiene turno en este espacio puede entrar desde ese PC.
 		// Este módulo no importa device_manager: la app le entrega los equipos por una interfaz.
 		{Name: "device_id", Type: model.Text(), OmitEmpty: true},
+		// Arrendado: el equipo es de un tercero que presta un servicio en el espacio (D18); se dibuja distinto, y si
+		// tiene red se enlaza igual a su equipo para habilitar la entrada.
+		{Name: "leased", Type: model.Bool(), OmitEmpty: true},
 	},
 }
 
@@ -166,7 +171,7 @@ var RoomShiftModel = model.Definition{
 		{Name: "room_id", Type: model.Text(), Ref: &RoomModel, DB: &model.FieldDB{RefColumn: "id"}, NotNull: true},
 		{Name: "category_id", Type: model.Text(), NotNull: true},
 		{Name: "occupant_id", Type: model.Text(), OmitEmpty: true},
-		{Name: "occupant_label", Type: model.Text(), OmitEmpty: true}, // lo completa la regla con el nombre del ocupante; sin ocupante lo envía quien llama
+		{Name: "occupant_label", Type: model.Text(), OmitEmpty: true, Item: model.ItemLabel}, // lo completa la regla con el nombre del ocupante; sin ocupante lo envía quien llama
 		{Name: "day_of_week", Type: model.Int(), OmitEmpty: true},     // turno semanal: 0 = domingo … 6 = sábado; en uno con fecha lo calcula la regla
 		{Name: "specific_date", Type: model.UnixTime(), OmitEmpty: true},
 		{Name: "start_min", Type: model.Int(), OmitEmpty: true}, // minutos desde la medianoche; la regla exige 0 ≤ inicio < fin ≤ 1440
@@ -254,7 +259,7 @@ var DayShiftModel = model.Definition{
 		{Name: "date", Type: model.Text(), OmitEmpty: true}, // filtro
 		{Name: "shift_id", Type: model.Text(), OmitEmpty: true},
 		{Name: "room_id", Type: model.Text(), OmitEmpty: true}, // filtro y dato
-		{Name: "room_code", Type: model.Text(), OmitEmpty: true},
+		{Name: "room_name", Type: model.Text(), OmitEmpty: true},
 		{Name: "category_id", Type: model.Text(), OmitEmpty: true},
 		{Name: "category_label", Type: model.Text(), OmitEmpty: true},
 		{Name: "occupant_id", Type: model.Text(), OmitEmpty: true},
@@ -273,7 +278,6 @@ var BoardRoomModel = model.Definition{
 		{Name: "category_id", Type: model.Text(), OmitEmpty: true},   // filtro
 		{Name: "artifact_kind", Type: model.Text(), OmitEmpty: true}, // filtro
 		{Name: "room_id", Type: model.Text(), OmitEmpty: true},
-		{Name: "code", Type: model.Text(), OmitEmpty: true},
 		{Name: "name", Type: model.Text(), OmitEmpty: true},
 		{Name: "floor_name", Type: model.Text(), OmitEmpty: true},
 		{Name: "floor_position", Type: model.Int(), OmitEmpty: true},
@@ -297,7 +301,6 @@ var FreeRoomModel = model.Definition{
 		{Name: "end", Type: model.Text(), OmitEmpty: true},         // filtro
 		{Name: "category_id", Type: model.Text(), OmitEmpty: true}, // filtro
 		{Name: "room_id", Type: model.Text(), OmitEmpty: true},
-		{Name: "code", Type: model.Text(), OmitEmpty: true},
 		{Name: "name", Type: model.Text(), OmitEmpty: true},
 		{Name: "floor_name", Type: model.Text(), OmitEmpty: true},
 		{Name: "equipment_labels", Type: model.Text(), OmitEmpty: true},
@@ -310,7 +313,6 @@ var PublicSlotModel = model.Definition{
 	Fields: model.Fields{
 		{Name: "date", Type: model.Text(), OmitEmpty: true},        // filtro
 		{Name: "category_id", Type: model.Text(), OmitEmpty: true}, // filtro
-		{Name: "room_code", Type: model.Text(), OmitEmpty: true},
 		{Name: "room_name", Type: model.Text(), OmitEmpty: true},
 		{Name: "floor_name", Type: model.Text(), OmitEmpty: true},
 		{Name: "start", Type: model.Text(), OmitEmpty: true},

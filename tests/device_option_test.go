@@ -29,7 +29,7 @@ func TestDeviceOption_ChooseTheNetworkDeviceOfAPC(t *testing.T) {
 	}
 
 	box := roomOf(t, env, "B2")
-	saved, err := env.mod.SaveRoomArtifact(roomlayout.RoomArtifact{TenantId: "tenantA", RoomId: box.Id, Kind: roomlayout.ArtifactPC, Code: "PC-01", Cell: "B2", Status: roomlayout.ArtifactStatusOk})
+	saved, err := env.mod.SaveRoomArtifact(roomlayout.RoomArtifact{TenantId: "tenantA", RoomId: box.Id, Kind: roomlayout.ArtifactPC, Cell: "B2", Status: roomlayout.ArtifactStatusOk})
 	if err != nil {
 		t.Fatal(err)
 	}

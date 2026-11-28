@@ -49,13 +49,13 @@ type RootView struct {
 	Cols int
 	Rows int
 
-	Floors    []FloorData
-	Rooms     []RoomData
-	usedCodes []string // todos los códigos de espacios (activos y desactivados) para evitar 409
-	Artifacts []ArtifactData
-	Shifts    []ShiftData
-	Doctors   []DoctorData
-	Devices   []DeviceData // equipos de red para vincular un PC (device_option)
+	Floors     []FloorData
+	Rooms      []RoomData
+	Inactive   []RoomData // espacios desactivados (remodelación): solo se listan en el filtro de «Espacios» (D21)
+	Artifacts  []ArtifactData
+	Shifts     []ShiftData
+	Doctors    []DoctorData
+	Devices    []DeviceData   // equipos de red para vincular un PC (device_option)
 	Categories []CategoryData // especialidades del catálogo (category_option, D8)
 	DayBlocks  []DayBlockData // bloques mañana/tarde del horario de la clínica (day_block_option, D9)
 
@@ -204,7 +204,16 @@ func (r *RootView) NewID() string {
 // AddFloor crea un piso nuevo y lo guarda en el momento; el servidor le pone su id.
 //
 // Ejemplo: mapa.AddFloor("Piso 3")
+// Cuadrícula con la que nace el primer piso de un mapa vacío: después se ajusta con los botones de «Planta».
+const (
+	DefaultGridCols = 22
+	DefaultGridRows = 34
+)
+
 func (r *RootView) AddFloor(name string) {
+	if r.Cols <= 0 || r.Rows <= 0 {
+		r.Cols, r.Rows = DefaultGridCols, DefaultGridRows
+	}
 	r.ActiveFloor = len(r.Floors)
 	r.saveFloor(FloorData{Name: name, Position: len(r.Floors) + 1})
 }

@@ -48,9 +48,9 @@ func applyStyle(el *dom.Element, decls string) *dom.Element {
 	return el
 }
 
-// roomOutline es el contorno de un espacio, con un borde de outlineWidth px.
-const roomOutline = "z-index: 2; pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; padding: 3px; overflow: hidden; overflow-wrap: break-word; font-size: 10px; font-weight: 700; line-height: 1.15; color: var(--color-on-surface);"
-
+// roomOutline es el contorno de etiqueta de un espacio en las etapas de configuración (Espacios, Equipamiento):
+// comparte la misma elipsis y tamaño limpio que Operación para mantener una sola fuente de verdad visual.
+const roomOutline = "z-index: 2; pointer-events: none; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2px; min-width: 0; min-height: 0; overflow: hidden; font-size: 9.5px; font-weight: 700; line-height: 1.1; color: var(--color-on-surface);"
 
 // gridLayout define el desplazamiento y separación de un tablero de planta.
 type gridLayout struct{ offset, gap int }
@@ -79,20 +79,13 @@ func (r *RootView) roomOutlines(floorID, except string, g gridLayout, name strin
 		if name == nameNone {
 			continue
 		}
-		rects := roomlayout.Rects(parseCells(rm.Cells))
-		if len(rects) == 0 {
+		rc, ok := bestRoomRect(parseCells(rm.Cells))
+		if !ok {
 			continue
 		}
-		biggest := 0
-		for i, rc := range rects {
-			if rc.W*rc.H > rects[biggest].W*rects[biggest].H {
-				biggest = i
-			}
-		}
-		rc := rects[biggest]
 		el := html.Div().Attr("aria-hidden", "true").
 			Key(fmt.Sprintf("label-%s-%s-%d,%d,%d,%d", rm.ID, rm.Name, rc.Col, rc.Row, rc.W, rc.H)).
-			Text(rm.Name)
+			Child(applyStyle(html.Span().Text(rm.Name), roomNameEllipsis))
 		place := fmt.Sprintf("grid-row: %d / span %d; grid-column: %d / span %d; ", rc.Row+g.offset, rc.H, rc.Col+g.offset, rc.W)
 		applyStyle(el, place+roomOutline+name)
 		out = append(out, el)
@@ -163,25 +156,95 @@ const (
 	planBox    = "background: var(--color-selection);"
 	planShared = "background: var(--color-surface-sunken);"
 	planStore  = "background: var(--color-accent-wash);"
+	planLeased = "background: repeating-linear-gradient(45deg, var(--color-selection) 0 6px, var(--color-surface-sunken) 6px 12px);" // arrendado: rayado (D17)
 )
 
-// roomPlace ubica en una cuadrícula el rectángulo más grande de un espacio.
-func roomPlace(cells []string) (string, bool) {
-	rects := roomlayout.Rects(parseCells(cells))
-	if len(rects) == 0 {
-		return "", false
+// bestRoomRect encuentra el rectángulo inscrito de mayor área dentro de un espacio (y en empate, el más ancho).
+// Así en una sala en L (p. ej. 2×6 vertical + 3×3 al pie = 5×3 abajo) el nombre y el calendario aprovechan el tramo
+// más amplio en lugar del pasillo angosto que dejaba la partición por filas de Rects.
+func bestRoomRect(cells []roomlayout.Cell) (roomlayout.Rect, bool) {
+	if len(cells) == 0 {
+		return roomlayout.Rect{}, false
 	}
-	b := rects[0]
-	for _, rc := range rects {
-		if rc.W*rc.H > b.W*b.H {
-			b = rc
+	minC, maxC := cells[0].Col, cells[0].Col
+	minR, maxR := cells[0].Row, cells[0].Row
+	for _, c := range cells[1:] {
+		minC, maxC = min(minC, c.Col), max(maxC, c.Col)
+		minR, maxR = min(minR, c.Row), max(maxR, c.Row)
+	}
+	w, h := maxC-minC+1, maxR-minR+1
+	grid := make([]bool, w*h)
+	for _, c := range cells {
+		grid[(c.Row-minR)*w+(c.Col-minC)] = true
+	}
+	heights := make([]int, w)
+	var best roomlayout.Rect
+	bestArea := 0
+	for r := 0; r < h; r++ {
+		for c := 0; c < w; c++ {
+			if grid[r*w+c] {
+				heights[c]++
+			} else {
+				heights[c] = 0
+			}
 		}
+		for l := 0; l < w; l++ {
+			minH := heights[l]
+			for rc := l; rc < w && minH > 0; rc++ {
+				if heights[rc] < minH {
+					minH = heights[rc]
+				}
+				cw := rc - l + 1
+				area := cw * minH
+				if area > bestArea || (area == bestArea && cw > best.W) {
+					bestArea = area
+					best = roomlayout.Rect{Col: minC + l, Row: minR + r - minH + 1, W: cw, H: minH}
+				}
+			}
+		}
+	}
+	return best, bestArea > 0
+}
+
+// roomPlace ubica en una cuadrícula el rectángulo inscrito más amplio de un espacio.
+func roomPlace(cells []string) (string, bool) {
+	b, ok := bestRoomRect(parseCells(cells))
+	if !ok {
+		return "", false
 	}
 	return fmt.Sprintf("grid-row: %d / span %d; grid-column: %d / span %d; ", b.Row, b.H, b.Col, b.W), true
 }
 
-// roomButton es el espacio que se toca en «Operación»: transparente sobre su bloque, con el nombre al centro.
-const roomButton = "z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; text-align: center; word-break: break-word; overflow-wrap: anywhere; background: transparent; border: none; cursor: pointer; font-size: 11px; font-weight: 700; line-height: 1.15; color: var(--color-on-surface);"
+// minRoomWidth devuelve el ancho (en columnas) del espacio más angosto del mapa (mínimo 2), para que la semana mini
+// tenga el mismo tamaño uniforme en todos los boxes tomando como referencia el más pequeño.
+func (r *RootView) minRoomWidth() int {
+	minW := 0
+	for i := range r.Rooms {
+		if rc, ok := bestRoomRect(parseCells(r.Rooms[i].Cells)); ok {
+			if minW == 0 || rc.W < minW {
+				minW = rc.W
+			}
+		}
+	}
+	if minW < 2 {
+		return 2
+	}
+	return minW
+}
+
+// roomButton es el espacio que se toca en «Operación»: transparente sobre su bloque más amplio, con el nombre arriba y
+// el calendario mini anclado en la esquina inferior izquierda. min-width/min-height: 0 y overflow: hidden impiden que
+// el contenido estire las filas 1fr del tablero y deforme la planta.
+const (
+	roomButton         = "position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; padding: 2px; min-width: 0; min-height: 0; width: 100%; height: 100%; overflow: hidden; box-sizing: border-box; text-align: left; background: transparent; border: none; cursor: pointer; font-size: 9.5px; font-weight: 700; line-height: 1.1; color: var(--color-on-surface); transition: opacity 150ms ease, filter 150ms ease;"
+	roomButtonSelected = " z-index: 4; background: var(--color-accent-wash); box-shadow: inset 0 0 0 2.5px var(--color-accent), 0 0 0 3px var(--color-accent-wash), 0 4px 12px rgba(0,0,0,0.16);"
+	roomButtonBlur     = " opacity: 0.42; filter: blur(1.5px);"
+	roomButtonMatch    = " box-shadow: inset 0 0 0 2px var(--color-accent);"
+	roomButtonDim      = " opacity: 0.42;"
+	roomNameEllipsis   = "display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+	roomNameSelected   = "display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--color-accent); color: var(--color-on-accent, #1C1C1E); padding: 1px 4px; border-radius: 4px;"
+	roomAlertDotStyle  = "position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger); box-shadow: 0 0 0 1.5px var(--color-background); pointer-events: none;"
+)
 
 // parseCells convierte coordenadas "r,c" válidas a celdas del dominio.
 func parseCells(coords []string) []roomlayout.Cell {
@@ -194,11 +257,6 @@ func parseCells(coords []string) []roomlayout.Cell {
 	return out
 }
 
-// planGridStyle define la planta sin celdas vacías en el DOM: filas y columnas iguales con proporción cols/rows.
-func planGridStyle(cols, rows int) string {
-	return fmt.Sprintf("display: grid; grid-template-columns: repeat(%d, minmax(0, 1fr)); grid-template-rows: repeat(%d, minmax(0, 1fr)); aspect-ratio: %d / %d; gap: 0; padding: 10px; background: var(--color-background); border: 1px solid var(--color-outline); border-radius: 12px;", cols, rows, cols, rows)
-}
-
 // roomFill devuelve el color de fondo de un espacio según su tipo.
 func roomFill(roomType string) string {
 	switch roomType {
@@ -206,6 +264,8 @@ func roomFill(roomType string) string {
 		return planShared
 	case RoomTypeStore:
 		return planStore
+	case RoomTypeLeased:
+		return planLeased
 	}
 	return planBox
 }
@@ -236,11 +296,43 @@ func floorSurfaceRects(fl *FloorData, rooms []RoomData, exceptRoomID string, g g
 	return out
 }
 
-// boardGridStyle define el tablero de un piso sin celdas DOM vacías. Con lines=true dibuja
-// la cuadrícula en CSS puro y activa el puntero de dibujo; sin padding interno para que
+// boardMaxHeight es la altura máxima común del tablero de planta en las 4 etapas (Planta, Espacios, Equipamiento y
+// Operación): una sola fuente de verdad para que ambos pisos quepan completos sin scroll ni recortes en ninguna etapa.
+const boardMaxHeight = "56dvh"
+
+// axisLabels devuelve los nodos de numeración de un eje (columnas o filas), espaciando de a 2 cuando hay muchos para
+// que los números de dos dígitos nunca se apiñen ni desborden.
+func axisLabels(n, denseLimit int) []*dom.Element {
+	step := 1
+	if n > denseLimit {
+		step = 2
+	}
+	out := make([]*dom.Element, 0, n)
+	for i := 0; i < n; i++ {
+		lbl := ""
+		if i == 0 || (i+1)%step == 0 {
+			lbl = fmt.Sprint(i + 1)
+		}
+		out = append(out, html.Span().Text(lbl))
+	}
+	return out
+}
+
+const (
+	colLabelsStyle = "display: grid; min-width: 0; overflow: hidden; font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-muted); text-align: center; line-height: 14px;"
+	rowLabelsStyle = "display: grid; min-height: 0; overflow: hidden; font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-muted); align-items: center; text-align: right; padding-right: 2px;"
+)
+
+func numberedFrameStyle(cols, rows int) string {
+	return fmt.Sprintf("display: grid; grid-template-columns: 18px minmax(0, 1fr); grid-template-rows: 14px minmax(0, 1fr); gap: 3px; align-items: stretch; width: 100%%; max-width: calc(%s * %d / %d + 21px); margin-inline: auto; overflow: hidden;", boardMaxHeight, cols, rows)
+}
+
+// boardGridStyle es la ÚNICA definición del tablero de un piso en las 4 etapas: filas y columnas iguales con proporción
+// cols/rows acotada a boardMaxHeight, container-type: inline-size para unidades cqw uniformes y sin celdas DOM vacías.
+// Con lines=true dibuja la cuadrícula en CSS puro y activa el puntero de dibujo; sin padding interno para que
 // e.RelativePosition() mapee exacto a (col, row).
 func boardGridStyle(cols, rows int, lines bool) string {
-	base := fmt.Sprintf("display: grid; grid-template-columns: repeat(%d, minmax(0, 1fr)); grid-template-rows: repeat(%d, minmax(0, 1fr)); aspect-ratio: %d / %d; position: relative; gap: 0; padding: 0; background-color: var(--color-background); border: 1px solid var(--color-outline); border-radius: 8px; overflow: hidden;", cols, rows, cols, rows)
+	base := fmt.Sprintf("display: grid; container-type: inline-size; grid-template-columns: repeat(%d, minmax(0, 1fr)); grid-template-rows: repeat(%d, minmax(0, 1fr)); width: 100%%; max-width: calc(%s * %d / %d); margin-inline: auto; aspect-ratio: %d / %d; position: relative; gap: 0; padding: 0; background-color: var(--color-background); border: 1px solid var(--color-outline); border-radius: 8px; overflow: hidden;", cols, rows, boardMaxHeight, cols, rows, cols, rows)
 	if !lines {
 		return base
 	}
@@ -253,17 +345,18 @@ func gridLinesOverlay(cols, rows int) *dom.Element {
 	return applyStyle(html.Div().Attr("aria-hidden", "true"), st)
 }
 
-// numberedBoardFrame envuelve el tablero interactivo con los números de columna arriba y de fila a la izquierda.
+// numberedBoardFrame envuelve el tablero interactivo con los números de columna arriba y de fila a la izquierda,
+// compartiendo boardMaxHeight y acotado con minmax(0, 1fr) para no desbordar ni apiñar números en cuadrículas grandes.
 func numberedBoardFrame(cols, rows int, board *dom.Element) *dom.Element {
-	colLabels := applyStyle(html.Div(), fmt.Sprintf("display: grid; grid-template-columns: repeat(%d, minmax(0, 1fr)); font-size: 10px; font-weight: 700; color: var(--color-muted); text-align: center; line-height: 16px;", cols))
-	for c := 0; c < cols; c++ {
-		colLabels.Child(html.Span().Text(fmt.Sprint(c + 1)))
+	colLabels := applyStyle(html.Div(), colLabelsStyle+fmt.Sprintf(" grid-template-columns: repeat(%d, minmax(0, 1fr));", cols))
+	for _, el := range axisLabels(cols, 15) {
+		colLabels.Child(el)
 	}
-	rowLabels := applyStyle(html.Div(), fmt.Sprintf("display: grid; grid-template-rows: repeat(%d, minmax(0, 1fr)); font-size: 10px; font-weight: 700; color: var(--color-muted); align-items: center; text-align: center;", rows))
-	for r := 0; r < rows; r++ {
-		rowLabels.Child(html.Span().Text(fmt.Sprint(r + 1)))
+	rowLabels := applyStyle(html.Div(), rowLabelsStyle+fmt.Sprintf(" grid-template-rows: repeat(%d, minmax(0, 1fr));", rows))
+	for _, el := range axisLabels(rows, 20) {
+		rowLabels.Child(el)
 	}
-	frame := applyStyle(html.Div(), "display: grid; grid-template-columns: 20px 1fr; grid-template-rows: 16px 1fr; gap: 4px; align-items: stretch;")
+	frame := applyStyle(html.Div(), numberedFrameStyle(cols, rows))
 	return frame.Child(html.Span(), colLabels, rowLabels, board)
 }
 

@@ -13,7 +13,6 @@ func TestDeleteFloorInUse(t *testing.T) {
 	_, _ = env.mod.SaveRoom(roomlayout.Room{
 		TenantId: "tenantA",
 		FloorId:  f.Id,
-		Code:     "R101",
 		Name:     "Room 101",
 		IsActive: true,
 	})

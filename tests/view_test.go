@@ -33,8 +33,8 @@ func TestItemsDeclaredOnFields(t *testing.T) {
 		t.Fatalf("invalid floor Item: %+v", item)
 	}
 
-	r := &roomlayout.Room{Id: "2", Code: "B-101", Name: "Box 101"}
-	if item := r.Item(); item.Label != "B-101" || item.Description != "Box 101" || item.ID != "2" {
+	r := &roomlayout.Room{Id: "2", Name: "Box 101"}
+	if item := r.Item(); item.Label != "Box 101" || item.ID != "2" {
 		t.Fatalf("invalid room Item: %+v", item)
 	}
 

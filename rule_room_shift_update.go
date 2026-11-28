@@ -6,8 +6,14 @@ import "webtyp.com/crud"
 // todas las reglas al resultado y escribe las columnas calculadas. Mover un turno con fecha a otra sala es un Update de
 // ["room_id"].
 func (next *RoomShift) Update(a crud.CurrentUser, tx crud.Tx, old *RoomShift, fields []string, m *Module) (crud.RuleAnswer, error) {
+	if err := m.checkOwnShift(a, old.OccupantId); err != nil {
+		return crud.RuleAnswer{}, err
+	}
 	merged := *old
 	if err := copyShiftFields(&merged, next, fields); err != nil {
+		return crud.RuleAnswer{}, err
+	}
+	if err := m.checkOwnShift(a, merged.OccupantId); err != nil {
 		return crud.RuleAnswer{}, err
 	}
 	if err := m.checkShift(tx, m.tenantID, &merged); err != nil {

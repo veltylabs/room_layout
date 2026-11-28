@@ -37,11 +37,10 @@ type Stage2Espacios struct {
 	IsDrafting  bool
 	started     bool
 	EditingID   string // el espacio guardado que se está editando; "" = uno nuevo
-	editingCode string
-	pendingCode string // código del espacio nuevo ya enviado, mientras llega su id
+	pendingName string // nombre (único) del espacio nuevo ya enviado, mientras llega su id
 	dirty       bool   // hubo cambios mientras llegaba ese id
 	DraftName   string
-	DraftType   string // "box", "shared", "store"
+	DraftType   string // "box", "shared", "store", "leased"
 	DraftCells  []string
 
 	selectedIDs []string
@@ -60,6 +59,7 @@ type Stage2Espacios struct {
 	confirm    *modaldialog.ModalDialog // «¿Eliminar «Psicología»?» antes de quitar un espacio
 	deleteName *dom.SignalString
 	deleteID   string
+	inUse      *dom.SignalBool // el servidor respondió que el espacio tiene turnos o equipos: se ofrece desactivar (D21)
 
 	floors []floorLayers // capas reactivas de cada piso en pantalla (solo rectángulos, 0 celdas DOM)
 }
@@ -84,7 +84,7 @@ func (s *Stage2Espacios) Render() *dom.Element {
 		s.IsDrafting = true
 	}
 	if s.DraftName == "" {
-		s.DraftName = "Box " + fmt.Sprint(len(root.Rooms)+101)
+		s.DraftName = s.newName()
 	}
 
 	header := root.header(1)
@@ -98,6 +98,7 @@ func (s *Stage2Espacios) Render() *dom.Element {
 		legendItem(clsSwatchBox, "Clinical"),
 		legendItem(clsSwatchShared, "Shared"),
 		legendItem(clsSwatchStore, "Support"),
+		legendItem(clsSwatchLeased, "Leased"),
 		legendItem(clsSwatchFree, "Free"),
 	)
 
@@ -106,7 +107,7 @@ func (s *Stage2Espacios) Render() *dom.Element {
 	s.sliderNodes = dom.NewNodes(s.buildFloorCards()...)
 	content := html.Div().Class(clsContent).Child(html.Div().Class(clsFloorStrip).BindChildren(s.sliderNodes))
 
-	s.formNodes = dom.NewNodes(s.buildForm())
+	s.formNodes = dom.NewNodes(s.formPanels()...)
 	aside := html.Aside().Class(clsAside).Child(
 		html.Div().BindChildren(s.formNodes),
 	)
@@ -173,14 +174,24 @@ func (s *Stage2Espacios) buildForm() *dom.Element {
 				typeBtn(RoomTypeBox, "Clinical"),
 				typeBtn(RoomTypeShared, "Shared"),
 				typeBtn(RoomTypeStore, "Support"),
+				typeBtn(RoomTypeLeased, "Leased"),
 			)),
 	)
+	if s.EditingID != "" {
+		id := s.EditingID
+		// Desactivar es solo por remodelación o estado desconocido: deja de dibujarse y se reactiva desde la lista (D21).
+		panel.Child(html.Button().Class(clsButton).Attr("type", "button").Text(lang.Translate("Deactivate").String()).
+			OnClick(func(dom.Event) {
+				s.startNew()
+				s.Root.deactivateRoom(id)
+			}))
+	}
 	return panel
 }
 
 // edit selecciona un espacio guardado para moverlo o editarlo.
 func (s *Stage2Espacios) edit(rm RoomData) {
-	s.EditingID, s.editingCode, s.pendingCode, s.dirty = rm.ID, rm.Code, "", false
+	s.EditingID, s.pendingName, s.dirty = rm.ID, "", false
 	s.DraftName, s.DraftType = rm.Name, rm.RoomType
 	s.DraftCells = append([]string(nil), rm.Cells...)
 	s.selectedIDs = []string{rm.ID}
@@ -196,8 +207,8 @@ func (s *Stage2Espacios) edit(rm RoomData) {
 
 // startNew deja el panel listo para dibujar otro espacio nuevo.
 func (s *Stage2Espacios) startNew() {
-	s.EditingID, s.editingCode, s.pendingCode, s.dirty = "", "", "", false
-	s.DraftName = "Box " + fmt.Sprint(len(s.Root.Rooms)+101)
+	s.EditingID, s.pendingName, s.dirty = "", "", false
+	s.DraftName = s.newName()
 	s.DraftType = RoomTypeBox
 	s.DraftCells = nil
 	s.selectedIDs = nil
@@ -231,7 +242,7 @@ func (s *Stage2Espacios) refresh() {
 		}
 	}
 	if s.formNodes != nil {
-		s.formNodes.Set([]*dom.Element{s.buildForm()})
+		s.formNodes.Set(s.formPanels())
 	}
 }
 
@@ -258,7 +269,7 @@ func (s *Stage2Espacios) RebuildFloors() {
 		s.sliderNodes.Set(s.buildFloorCards())
 	}
 	if s.formNodes != nil {
-		s.formNodes.Set([]*dom.Element{s.buildForm()})
+		s.formNodes.Set(s.formPanels())
 	}
 }
 
@@ -287,20 +298,13 @@ func (s *Stage2Espacios) savedRoomElements(floorID string) []*dom.Element {
 }
 
 func roomLabelElement(keyPrefix, name string, cells []string, zIndex int) *dom.Element {
-	rects := roomlayout.Rects(parseCells(cells))
-	if len(rects) == 0 {
+	rc, ok := bestRoomRect(parseCells(cells))
+	if !ok {
 		return html.Span()
 	}
-	biggest := 0
-	for i, rc := range rects {
-		if rc.W*rc.H > rects[biggest].W*rects[biggest].H {
-			biggest = i
-		}
-	}
-	rc := rects[biggest]
 	return applyStyle(html.Div().Attr("aria-hidden", "true").
 		Key(fmt.Sprintf("%s-%s-%d,%d,%d,%d", keyPrefix, name, rc.Col, rc.Row, rc.W, rc.H)).
-		Text(name),
+		Child(applyStyle(html.Span().Text(name), roomNameEllipsis)),
 		fmt.Sprintf("grid-row: %d / span %d; grid-column: %d / span %d; ", rc.Row, rc.H, rc.Col, rc.W)+roomOutline+fmt.Sprintf(" z-index: %d;", zIndex))
 }
 
@@ -467,7 +471,7 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 		draftNodes := dom.NewNodes(initDraft...)
 		s.floors = append(s.floors, floorLayers{floorID: fl.ID, rooms: roomsNodes, draft: draftNodes})
 
-		board := applyStyle(html.Div().Class("grid"), boardGridStyle(root.Cols, root.Rows, true))
+		board := applyStyle(html.Div().Class("grid", clsBoard), boardGridStyle(root.Cols, root.Rows, true))
 		for _, hab := range rectElements(fl.HabitableCells, planFree+" pointer-events: none;") {
 			board.Child(hab)
 		}
@@ -540,12 +544,20 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 				return
 			}
 			isDrafted := CellInList(s.DraftCells, coord)
-			if s.Tool != toolEdit || (!isDrafted && len(s.DraftCells) > 0 && !touches(s.DraftCells, coord)) {
-				s.startNew()
-			}
+			needNew := s.Tool != toolEdit || (!isDrafted && len(s.DraftCells) > 0 && !touches(s.DraftCells, coord))
 			s.dragKind = dragPaint
 			s.dragMode = !isDrafted
 			s.drag.begin(row, col)
+			if needNew {
+				s.EditingID, s.pendingName, s.dirty = "", "", false
+				s.DraftName = s.newName()
+				s.DraftType = RoomTypeBox
+				s.DraftCells = nil
+				s.selectedIDs = nil
+				s.movingGroup = nil
+				s.Tool = toolEdit
+				s.IsDrafting = true
+			}
 			if s.dragMode {
 				s.DraftCells = AddCell(s.DraftCells, coord)
 			} else if len(s.DraftCells) > 1 {
@@ -618,14 +630,14 @@ func (s *Stage2Espacios) syncSingleEdit() {
 	if len(s.selectedIDs) == 1 {
 		for _, rm := range s.Root.Rooms {
 			if rm.ID == s.selectedIDs[0] {
-				s.EditingID, s.editingCode = rm.ID, rm.Code
+				s.EditingID = rm.ID
 				s.DraftName, s.DraftType = rm.Name, rm.RoomType
 				s.DraftCells = append([]string(nil), rm.Cells...)
 				return
 			}
 		}
 	}
-	s.EditingID, s.editingCode = "", ""
+	s.EditingID = ""
 }
 
 func (s *Stage2Espacios) applyGroupMove(fl *FloorData, dRow, dCol int) {
@@ -710,32 +722,31 @@ func (s *Stage2Espacios) commit() {
 	if len(s.DraftCells) == 0 || len(root.Floors) == 0 {
 		return
 	}
-	if s.EditingID == "" && s.pendingCode != "" {
+	if s.EditingID == "" && s.pendingName != "" {
 		s.dirty = true
 		return
 	}
-	code := s.editingCode
-	if code == "" {
-		code = s.newCode()
-		s.pendingCode = code
+	if s.EditingID == "" {
+		s.pendingName = s.DraftName
 	}
 	root.saveRoom(RoomData{
 		ID:       s.EditingID,
 		FloorID:  root.Floors[root.ActiveFloor].ID,
-		Code:     code,
 		Name:     s.DraftName,
 		RoomType: s.DraftType,
 		Cells:    s.DraftCells,
 	})
 }
 
+// resolvePending encuentra, al releer, el espacio nuevo recién guardado por su nombre (único entre los activos) y lo
+// deja en edición.
 func (s *Stage2Espacios) resolvePending() {
-	if s.pendingCode == "" {
+	if s.pendingName == "" {
 		return
 	}
 	for _, rm := range s.Root.Rooms {
-		if rm.Code == s.pendingCode {
-			s.EditingID, s.editingCode, s.pendingCode = rm.ID, rm.Code, ""
+		if rm.Name == s.pendingName {
+			s.EditingID, s.pendingName = rm.ID, ""
 			s.selectedIDs = []string{rm.ID}
 			if s.dirty {
 				s.dirty = false
@@ -746,18 +757,19 @@ func (s *Stage2Espacios) resolvePending() {
 	}
 }
 
-func (s *Stage2Espacios) newCode() string {
-	for n := len(s.Root.usedCodes) + 101; ; n++ {
-		code := "B-" + fmt.Sprint(n)
+// newName propone para un espacio nuevo «Box N» con un N que ningún espacio activo usa (el nombre es único, D19).
+func (s *Stage2Espacios) newName() string {
+	for n := len(s.Root.Rooms) + 1; ; n++ {
+		name := "Box " + itoaUI(n)
 		taken := false
-		for _, c := range s.Root.usedCodes {
-			if c == code {
+		for _, rm := range s.Root.Rooms {
+			if rm.Name == name {
 				taken = true
 				break
 			}
 		}
 		if !taken {
-			return code
+			return name
 		}
 	}
 }
@@ -788,19 +800,37 @@ func (s *Stage2Espacios) deleteDialog() *dom.Element {
 	if s.deleteName == nil {
 		s.deleteName = dom.NewString("")
 	}
+	if s.inUse == nil {
+		s.inUse = dom.NewBool(false)
+	}
 	msg := html.P().BindTextFunc(func() string {
+		if s.inUse.Get() {
+			return "«" + s.deleteName.Get() + "»: " + lang.Translate("it has shifts or equipment. Deactivate it while it is being remodeled?").String()
+		}
 		return lang.Translate("Delete").String() + " «" + s.deleteName.Get() + "»?"
 	})
 	cancel := html.Button().Class(clsButton).Attr("type", "button").Text(lang.Translate("Cancel").String()).
 		OnClick(func(dom.Event) { s.confirm.Close() })
-	ok := html.Button().Class(clsDelete).Attr("type", "button").Text(lang.Translate("Delete").String()).
-		OnClick(func(dom.Event) {
+	ok := html.Button().Class(clsDelete).Attr("type", "button").BindTextFunc(func() string {
+		if s.inUse.Get() {
+			return lang.Translate("Deactivate").String()
+		}
+		return lang.Translate("Delete").String()
+	}).OnClick(func(dom.Event) {
+		if s.EditingID == s.deleteID {
+			s.startNew()
+		}
+		if s.inUse.Get() {
 			s.confirm.Close()
-			if s.EditingID == s.deleteID {
-				s.startNew()
-			}
 			s.Root.deactivateRoom(s.deleteID)
+			return
+		}
+		s.Root.deleteRoom(s.deleteID, func() {
+			s.inUse.Set(true)
+			s.confirm.Open()
 		})
+		s.confirm.Close()
+	})
 	s.confirm = &modaldialog.ModalDialog{
 		Title:     "Confirm",
 		HideClose: true,
@@ -809,8 +839,50 @@ func (s *Stage2Espacios) deleteDialog() *dom.Element {
 	return html.Div().Child(s.confirm)
 }
 
+// askDelete pregunta antes de borrar un espacio; si el servidor responde que está en uso, la misma ventana vuelve a
+// abrirse ofreciendo desactivarlo.
 func (s *Stage2Espacios) askDelete(rm RoomData) {
 	s.deleteID = rm.ID
 	s.deleteName.Set(rm.Name)
+	s.inUse.Set(false)
 	s.confirm.Open()
+}
+
+// formPanels es la columna lateral: el panel del espacio y la lista de desactivados (D21).
+func (s *Stage2Espacios) formPanels() []*dom.Element {
+	return []*dom.Element{s.buildForm(), s.inactivePanel()}
+}
+
+// inactivePanel lista los espacios desactivados (por remodelación), que no se dibujan: se pueden reactivar o eliminar.
+func (s *Stage2Espacios) inactivePanel() *dom.Element {
+	panel := html.Div().Class(clsPanel).Child(
+		html.Span().Class(clsPanelTitle).Text(lang.Translate("Deactivated spaces").String() + ": " + fmt.Sprint(len(s.Root.Inactive))))
+	if len(s.Root.Inactive) == 0 {
+		return panel.Child(html.Span().Class(clsField).Text(lang.Translate("None").String()))
+	}
+	for _, rm := range s.Root.Inactive {
+		room := rm
+		panel.Child(html.Div().Class(clsItem).Child(
+			html.Span().Class(clsItemName).Text(room.Name),
+			html.Button().Class(clsButton).Attr("type", "button").Text(lang.Translate("Reactivate").String()).
+				OnClick(func(dom.Event) { s.Root.reactivateRoom(room.ID) }),
+			html.Button().Class(clsDanger).Attr("type", "button").Text(lang.Translate("Delete").String()).
+				OnClick(func(dom.Event) { s.askDelete(room) }),
+		))
+	}
+	return panel
+}
+
+func itoaUI(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var buf [20]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(buf[i:])
 }

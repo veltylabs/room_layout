@@ -35,7 +35,7 @@ func roomOf(t *testing.T, env *testEnv, code string) roomlayout.Room {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := env.mod.SaveRoom(roomlayout.Room{TenantId: "tenantA", FloorId: f.Id, Code: code, Name: "Sala " + code, IsActive: true})
+	r, err := env.mod.SaveRoom(roomlayout.Room{TenantId: "tenantA", FloorId: f.Id, Name: "Sala " + code, IsActive: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,27 +90,27 @@ func TestFloor_DeleteWithRoomsRefused(t *testing.T) {
 	}
 }
 
-func TestRoom_CodeIsUniquePerTenant(t *testing.T) {
+func TestRoom_NameIsUniqueAmongActive(t *testing.T) {
 	env := newTestEnv("tenantA")
-	r := roomOf(t, env, "R1")
+	r := roomOf(t, env, "R1") // se llama «Sala R1»
 	err := call("u1", nil, env.mod, "room_space", model.Create, &crud.CreateArgs{
-		Records: []model.Model{&roomlayout.Room{FloorId: r.FloorId, Code: "R1", Name: "xx", IsActive: true}},
+		Records: []model.Model{&roomlayout.Room{FloorId: r.FloorId, Name: "  sala   r1 ", IsActive: true}},
 	}, nil)
 	if model.KindOf(err) != model.ErrorConflict {
-		t.Fatalf("expected ErrorConflict on duplicate code, got: %v", err)
+		t.Fatalf("expected ErrorConflict on duplicate name, got: %v", err)
 	}
 
 	err = call("u1", nil, env.mod, "room_space", model.Create, &crud.CreateArgs{
-		Records: []model.Model{&roomlayout.Room{FloorId: r.FloorId, Code: "R2", Name: "x2", IsActive: true}},
+		Records: []model.Model{&roomlayout.Room{FloorId: r.FloorId, Name: "Sala R2", IsActive: true}},
 	}, nil)
 	if err != nil {
-		t.Fatalf("expected create R2 success, got: %v", err)
+		t.Fatalf("expected create Sala R2 success, got: %v", err)
 	}
 
 	rooms, _ := env.mod.ListRooms("tenantA", false)
 	var r2ID string
 	for _, room := range rooms {
-		if room.Code == "R2" {
+		if room.Name == "Sala R2" {
 			r2ID = room.Id
 			break
 		}
@@ -118,11 +118,28 @@ func TestRoom_CodeIsUniquePerTenant(t *testing.T) {
 
 	err = call("u1", nil, env.mod, "room_space", model.Update, &crud.UpdateArgs{
 		IDs:    []string{r2ID},
-		Fields: []string{"code"},
-		Record: &roomlayout.Room{Code: "R1"},
+		Fields: []string{"name"},
+		Record: &roomlayout.Room{Name: "Sala R1"},
 	}, nil)
 	if model.KindOf(err) != model.ErrorConflict {
-		t.Fatalf("expected ErrorConflict on update code to duplicate, got: %v", err)
+		t.Fatalf("expected ErrorConflict on rename to a used name, got: %v", err)
+	}
+}
+
+func TestRoom_DeactivatedNameCanBeReused(t *testing.T) {
+	env := newTestEnv("tenantA")
+	r := roomOf(t, env, "R1")
+	if err := env.mod.DeactivateRoom("tenantA", r.Id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.mod.SaveRoom(roomlayout.Room{TenantId: "tenantA", FloorId: r.FloorId, Name: "Sala R1", IsActive: true}); err != nil {
+		t.Fatalf("a deactivated space must not block its name, got: %v", err)
+	}
+	err := call("u1", nil, env.mod, "room_space", model.Update, &crud.UpdateArgs{
+		IDs: []string{r.Id}, Fields: []string{"is_active"}, Record: &roomlayout.Room{IsActive: true},
+	}, nil)
+	if model.KindOf(err) != model.ErrorConflict {
+		t.Fatalf("reactivating over a used name must conflict, got: %v", err)
 	}
 }
 
@@ -141,7 +158,7 @@ func TestRoom_DeactivateIsAnUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.IsActive || got.Code != "R1" {
+	if got.IsActive || got.Name != "Sala R1" {
 		t.Fatalf("expected inactive room R1, got: %+v", got)
 	}
 }

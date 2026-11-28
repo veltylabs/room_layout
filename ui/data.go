@@ -156,23 +156,24 @@ func (r *RootView) fill(floors roomlayout.FloorList, rooms roomlayout.RoomList, 
 		r.ActiveFloor = 0
 	}
 	r.Rooms = make([]RoomData, 0, len(rooms))
-	r.usedCodes = make([]string, 0, len(rooms))
+	r.Inactive = r.Inactive[:0]
 	for _, rm := range rooms {
-		r.usedCodes = append(r.usedCodes, rm.Code)
-		if !rm.IsActive {
-			continue // un espacio quitado del mapa se desactiva (sus turnos pasados quedan): no se dibuja ni se lista
-		}
 		cells, err := splitCells(rm.Cells)
 		if err != nil {
 			return err
 		}
-		r.Rooms = append(r.Rooms, RoomData{ID: rm.Id, FloorID: rm.FloorId, Code: rm.Code, Name: rm.Name, RoomType: rm.RoomType, Cells: cells})
+		data := RoomData{ID: rm.Id, FloorID: rm.FloorId, Name: rm.Name, RoomType: rm.RoomType, Cells: cells}
+		if !rm.IsActive {
+			r.Inactive = append(r.Inactive, data) // desactivado por remodelación: no se dibuja; se ve en el filtro (D21)
+			continue
+		}
+		r.Rooms = append(r.Rooms, data)
 	}
 	r.Artifacts = make([]ArtifactData, 0, len(arts))
 	for _, a := range arts {
 		r.Artifacts = append(r.Artifacts, ArtifactData{
-			ID: a.Id, RoomID: a.RoomId, FloorID: r.floorOfRoom(a.RoomId), Kind: a.Kind, Code: a.Code, Cell: a.Cell,
-			Status: a.Status, Reason: a.Reason, NextMaintenance: a.NextMaintenance, Items: a.Items, DeviceID: a.DeviceId,
+			ID: a.Id, RoomID: a.RoomId, FloorID: r.floorOfRoom(a.RoomId), Kind: a.Kind, Cell: a.Cell,
+			Status: a.Status, Reason: a.Reason, NextMaintenance: a.NextMaintenance, Items: a.Items, DeviceID: a.DeviceId, Leased: a.Leased,
 		})
 	}
 	r.Doctors = make([]DoctorData, 0, len(occ))
@@ -204,6 +205,28 @@ func (r *RootView) deleteShift(id string) {
 	lister.(view.Deleter).Delete([]string{id}, r.savedAndReload)
 }
 
+// updateShift mueve o ajusta un turno semanal existente (sala, día, inicio/fin) en el servidor y relee el mapa.
+func (r *RootView) updateShift(id, roomID string, dayOfWeek int, startMin, endMin int64, onOK func()) {
+	if r.caller == nil || id == "" {
+		return
+	}
+	args := &crud.UpdateArgs{
+		IDs:    []string{id},
+		Fields: []string{roomlayout.RoomShift_.RoomId, roomlayout.RoomShift_.DayOfWeek, roomlayout.RoomShift_.StartMin, roomlayout.RoomShift_.EndMin},
+		Record: &roomlayout.RoomShift{RoomId: roomID, DayOfWeek: int64(dayOfWeek), StartMin: startMin, EndMin: endMin},
+	}
+	r.caller.Call(operation(&roomlayout.RoomShift{}, model.Update), args, nil, func(err error) {
+		if r.failed(err) {
+			return
+		}
+		if onOK != nil {
+			onOK()
+		}
+		r.notify(msgtype.Success, lang.Translate("Saved").String())
+		r.reload()
+	})
+}
+
 func (r *RootView) floorOfRoom(roomID string) string {
 	for _, rm := range r.Rooms {
 		if rm.ID == roomID {
@@ -218,7 +241,6 @@ func (r *RootView) saveFloor(f FloorData) {
 	r.save(func() model.TableSlice { return &roomlayout.FloorList{} }, f.ID, floorColumns,
 		&roomlayout.Floor{Name: f.Name, Position: int64(f.Position), Cols: int64(r.Cols), Rows: int64(r.Rows), HabitableCells: joinCells(f.HabitableCells)})
 }
-
 
 // Bordes de la cuadrícula del edificio para añadir o quitar filas/columnas desde un lado específico.
 const (
@@ -306,7 +328,7 @@ func (r *RootView) edgeBlocker(edge string) string {
 	}
 	for _, a := range r.Artifacts {
 		if c, ok := roomlayout.ParseCell(a.Cell); ok && matches(c) {
-			return lang.Translate("Cannot shrink: equipment is on that edge").String() + " (" + a.Code + ")"
+			return lang.Translate("Cannot shrink: equipment is on that edge").String() + " (" + r.artifactName(a) + ")"
 		}
 	}
 	for _, f := range r.Floors {
@@ -393,15 +415,14 @@ func (r *RootView) gridChanged() {
 // saveRoom guarda un box. Uno nuevo va con ID "".
 func (r *RootView) saveRoom(rm RoomData) {
 	r.save(func() model.TableSlice { return &roomlayout.RoomList{} }, rm.ID, roomColumns,
-		&roomlayout.Room{FloorId: rm.FloorID, Code: rm.Code, Name: rm.Name, RoomType: rm.RoomType, Cells: joinCells(rm.Cells), IsActive: true})
+		&roomlayout.Room{FloorId: rm.FloorID, Name: rm.Name, RoomType: rm.RoomType, Cells: joinCells(rm.Cells), IsActive: true})
 }
 
 // saveArtifact guarda un equipo del mapa. Uno nuevo va con ID "".
 func (r *RootView) saveArtifact(a ArtifactData) {
 	r.save(func() model.TableSlice { return &roomlayout.RoomArtifactList{} }, a.ID, artifactColumns,
-		&roomlayout.RoomArtifact{RoomId: a.RoomID, Kind: a.Kind, Code: a.Code, Cell: a.Cell, Status: a.Status, Reason: a.Reason, NextMaintenance: a.NextMaintenance, Items: a.Items, DeviceId: a.DeviceID})
+		&roomlayout.RoomArtifact{RoomId: a.RoomID, Kind: a.Kind, Cell: a.Cell, Status: a.Status, Reason: a.Reason, NextMaintenance: a.NextMaintenance, Items: a.Items, DeviceId: a.DeviceID, Leased: a.Leased})
 }
-
 
 // saveRoomsBatch actualiza varios espacios movidos juntos y relee una sola vez al terminar.
 func (r *RootView) saveRoomsBatch(rooms []RoomData) {
@@ -414,7 +435,7 @@ func (r *RootView) saveRoomsBatch(rooms []RoomData) {
 	var saveNext func(idx int)
 	saveNext = func(idx int) {
 		rm := rooms[idx]
-		rec := &roomlayout.Room{FloorId: rm.FloorID, Code: rm.Code, Name: rm.Name, RoomType: rm.RoomType, Cells: joinCells(rm.Cells), IsActive: true}
+		rec := &roomlayout.Room{FloorId: rm.FloorID, Name: rm.Name, RoomType: rm.RoomType, Cells: joinCells(rm.Cells), IsActive: true}
 		if idx == len(rooms)-1 {
 			updater.Update([]string{rm.ID}, rec, roomColumns, r.savedAndReload)
 			return
@@ -429,12 +450,40 @@ func (r *RootView) saveRoomsBatch(rooms []RoomData) {
 	saveNext(0)
 }
 
-// deactivateRoom quita un box del mapa (se desactiva: sus turnos pasados siguen existiendo).
+// deactivateRoom desactiva un espacio por remodelación: deja de dibujarse y sus turnos pasados siguen existiendo (D21).
 func (r *RootView) deactivateRoom(id string) {
-	args := &crud.UpdateArgs{IDs: []string{id}, Fields: []string{roomlayout.Room_.IsActive}, Record: &roomlayout.Room{}}
-	r.caller.Call(operation(&roomlayout.Room{}, model.Update), args, nil, r.savedAndReload)
+	r.setRoomActive(id, false, r.savedAndReload)
 }
 
+// reactivateRoom vuelve a poner en el mapa un espacio desactivado (falla si otro activo ya usa su nombre).
+func (r *RootView) reactivateRoom(id string) {
+	r.setRoomActive(id, true, r.savedAndReload)
+}
+
+func (r *RootView) setRoomActive(id string, active bool, done func(error)) {
+	args := &crud.UpdateArgs{IDs: []string{id}, Fields: []string{roomlayout.Room_.IsActive}, Record: &roomlayout.Room{IsActive: active}}
+	r.caller.Call(operation(&roomlayout.Room{}, model.Update), args, nil, done)
+}
+
+// isRoomInUse dice si el servidor rechazó borrar un espacio porque tiene turnos o equipos: borrar un espacio solo
+// tiene ese conflicto (roomlayout.ErrRoomInUse), y el error del cliente rpc conserva su tipo.
+func isRoomInUse(err error) bool {
+	return model.KindOf(err) == model.ErrorConflict
+}
+
+// deleteRoom borra un espacio sin turnos ni equipos. Si el servidor responde que está en uso, inUse decide qué
+// ofrecer (desactivarlo); cualquier otro error se avisa como siempre (D21).
+func (r *RootView) deleteRoom(id string, inUse func()) {
+	lister := view.NewCallerLister(r.caller, view.Ops{Module: roomlayout.ModelName, Page: view.Page{First: view.All}},
+		func() model.TableSlice { return &roomlayout.RoomList{} })
+	lister.(view.Deleter).Delete([]string{id}, func(err error) {
+		if err != nil && isRoomInUse(err) {
+			inUse()
+			return
+		}
+		r.savedAndReload(err)
+	})
+}
 
 // saveArtifactsBatch actualiza varios equipos movidos juntos y relee una sola vez al terminar.
 func (r *RootView) saveArtifactsBatch(arts []ArtifactData) {
@@ -448,8 +497,8 @@ func (r *RootView) saveArtifactsBatch(arts []ArtifactData) {
 	saveNext = func(idx int) {
 		a := arts[idx]
 		rec := &roomlayout.RoomArtifact{
-			RoomId: a.RoomID, Kind: a.Kind, Code: a.Code, Cell: a.Cell,
-			Status: a.Status, Reason: a.Reason, NextMaintenance: a.NextMaintenance, Items: a.Items, DeviceId: a.DeviceID,
+			RoomId: a.RoomID, Kind: a.Kind, Cell: a.Cell,
+			Status: a.Status, Reason: a.Reason, NextMaintenance: a.NextMaintenance, Items: a.Items, DeviceId: a.DeviceID, Leased: a.Leased,
 		}
 		if idx == len(arts)-1 {
 			updater.Update([]string{a.ID}, rec, artifactColumns, r.savedAndReload)
@@ -475,9 +524,9 @@ func (r *RootView) deleteArtifact(id string) {
 // Columnas que el mapa cambia al editar algo que ya existe (id y tenant los escribe el servidor).
 var (
 	floorColumns    = []string{roomlayout.Floor_.Name, roomlayout.Floor_.Position, roomlayout.Floor_.Cols, roomlayout.Floor_.Rows, roomlayout.Floor_.HabitableCells}
-	roomColumns     = []string{roomlayout.Room_.FloorId, roomlayout.Room_.Code, roomlayout.Room_.Name, roomlayout.Room_.RoomType, roomlayout.Room_.Cells, roomlayout.Room_.IsActive}
-	artifactColumns = []string{roomlayout.RoomArtifact_.RoomId, roomlayout.RoomArtifact_.Kind, roomlayout.RoomArtifact_.Code, roomlayout.RoomArtifact_.Cell,
-		roomlayout.RoomArtifact_.Status, roomlayout.RoomArtifact_.Reason, roomlayout.RoomArtifact_.NextMaintenance, roomlayout.RoomArtifact_.Items, roomlayout.RoomArtifact_.DeviceId}
+	roomColumns     = []string{roomlayout.Room_.FloorId, roomlayout.Room_.Name, roomlayout.Room_.RoomType, roomlayout.Room_.Cells, roomlayout.Room_.IsActive}
+	artifactColumns = []string{roomlayout.RoomArtifact_.RoomId, roomlayout.RoomArtifact_.Kind, roomlayout.RoomArtifact_.Cell,
+		roomlayout.RoomArtifact_.Status, roomlayout.RoomArtifact_.Reason, roomlayout.RoomArtifact_.NextMaintenance, roomlayout.RoomArtifact_.Items, roomlayout.RoomArtifact_.DeviceId, roomlayout.RoomArtifact_.Leased}
 )
 
 // save escribe un registro por el mismo camino que las pantallas de lista y relee al terminar: uno nuevo (id "") se
@@ -529,7 +578,6 @@ func initials(name string) string {
 	}
 	return out
 }
-
 
 // dayBlock devuelve los bloques mañana/tarde del día (1=Lun..6=Sáb) según el horario de la clínica (D9).
 func (r *RootView) dayBlock(day int) DayBlockData {

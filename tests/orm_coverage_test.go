@@ -57,17 +57,17 @@ func TestORMGeneratedMethodsCoverage(t *testing.T) {
 
 	models := []model.Model{
 		&roomlayout.Floor{Id: "1", TenantId: "t", Name: "N", Position: 1, UpdatedAt: 100},
-		&roomlayout.Room{Id: "1", TenantId: "t", FloorId: "f", Code: "C", Name: "N", Notes: "notes", IsActive: true, UpdatedAt: 100},
+		&roomlayout.Room{Id: "1", TenantId: "t", FloorId: "f", Name: "N", Notes: "notes", IsActive: true, UpdatedAt: 100},
 		&roomlayout.RoomCategory{TenantId: "t", RoomId: "r", CategoryId: "c"},
 		&roomlayout.RoomShift{Id: "1", TenantId: "t", RoomId: "r", CategoryId: "c", OccupantId: "o", OccupantLabel: "L", DayOfWeek: 1, SpecificDate: 100, StartMin: 600, EndMin: 720, IsActive: true, UpdatedAt: 100},
 		&roomlayout.RoomShiftCancellation{TenantId: "t", ShiftId: "s", SpecificDate: 100, MovedToRoomId: "r2"},
 		&roomlayout.RoomShiftForm{Id: "1", RoomId: "r", CategoryId: "c", OccupantId: "o", OccupantLabel: "L", DayOfWeek: "1", Date: "2026-03-16", Start: "09:00", End: "13:00"},
 		&roomlayout.CategoryOption{Id: "1", Label: "L"},
 		&roomlayout.OccupantOption{Id: "1", Label: "L"},
-		&roomlayout.DayShift{ShiftId: "s", RoomId: "r", RoomCode: "C", CategoryId: "c", CategoryLabel: "CL", OccupantId: "o", OccupantLabel: "OL", Start: "09:00", End: "13:00", IsWeekly: true},
-		&roomlayout.BoardRoom{RoomId: "r", Code: "C", Name: "N", FloorName: "FN", FloorPosition: 1, CategoryLabels: "CL", EquipmentLabels: "EL", Status: "free", CurrentOccupantLabel: "COL", CurrentUntil: "12:00", NextStart: "14:00", NextOccupantLabel: "NOL", Today: "2026-03-16"},
-		&roomlayout.FreeRoom{RoomId: "r", Code: "C", Name: "N", FloorName: "FN", EquipmentLabels: "EL"},
-		&roomlayout.PublicSlot{RoomCode: "C", RoomName: "RN", FloorName: "FN", Start: "09:00", End: "13:00"},
+		&roomlayout.DayShift{ShiftId: "s", RoomId: "r", RoomName: "RN", CategoryId: "c", CategoryLabel: "CL", OccupantId: "o", OccupantLabel: "OL", Start: "09:00", End: "13:00", IsWeekly: true},
+		&roomlayout.BoardRoom{RoomId: "r", Name: "N", FloorName: "FN", FloorPosition: 1, CategoryLabels: "CL", EquipmentLabels: "EL", Status: "free", CurrentOccupantLabel: "COL", CurrentUntil: "12:00", NextStart: "14:00", NextOccupantLabel: "NOL", Today: "2026-03-16"},
+		&roomlayout.FreeRoom{RoomId: "r", Name: "N", FloorName: "FN", EquipmentLabels: "EL"},
+		&roomlayout.PublicSlot{RoomName: "RN", FloorName: "FN", Start: "09:00", End: "13:00"},
 	}
 
 	for _, m := range models {
@@ -102,7 +102,7 @@ func TestORMGeneratedMethodsCoverage(t *testing.T) {
 		&roomlayout.DayShiftList{&roomlayout.DayShift{ShiftId: "s"}},
 		&roomlayout.BoardRoomList{&roomlayout.BoardRoom{RoomId: "r"}},
 		&roomlayout.FreeRoomList{&roomlayout.FreeRoom{RoomId: "r"}},
-		&roomlayout.PublicSlotList{&roomlayout.PublicSlot{RoomCode: "C"}},
+		&roomlayout.PublicSlotList{&roomlayout.PublicSlot{RoomName: "C"}},
 	}
 
 	for _, sl := range slices {

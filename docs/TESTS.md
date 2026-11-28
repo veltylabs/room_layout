@@ -5,7 +5,8 @@
 | [TestFloor_CreateThroughCrud](../tests/rules_test.go) | Creación de piso vía crud con limpieza de espacios en el nombre y asignación de tenant. |
 | [TestFloor_BlankNameRejected](../tests/rules_test.go) | Rechazo con ErrorInvalid en campo name si el nombre del piso está en blanco. |
 | [TestFloor_DeleteWithRoomsRefused](../tests/rules_test.go) | Rechazo con ErrorConflict al intentar borrar un piso que contiene salas activas. |
-| [TestRoom_CodeIsUniquePerTenant](../tests/rules_test.go) | Rechazo con ErrorConflict al intentar crear o actualizar una sala con código duplicado en el tenant. |
+| [TestRoom_NameIsUniqueAmongActive](../tests/rules_test.go) | Un espacio no tiene código: crear o renombrar con el nombre de otro espacio activo (sin importar mayúsculas ni espacios de más) responde ErrorConflict (D19). |
+| [TestRoom_DeactivatedNameCanBeReused](../tests/rules_test.go) | El nombre de un espacio desactivado se puede usar; reactivarlo sobre un nombre ya usado responde ErrorConflict. |
 | [TestRoom_DeactivateIsAnUpdate](../tests/rules_test.go) | Desactivar una sala mediante actualización del campo is_active a false. |
 | [TestRoomCategory_UnknownCategoryRejected](../tests/rules_test.go) | Rechazo con ErrorInvalid en category_id si la categoría no es entregada por la app. |
 | [TestRoomCategory_DeleteInUseRefused](../tests/rules_test.go) | Rechazo con ErrorConflict al borrar categoría vinculada a una sala con turnos activos. |
@@ -43,7 +44,13 @@
 | [TestPresenterViewsCoverage](../tests/view_test.go) | Presentadores de lista exponen capacidades de consulta y mutación. |
 | [TestItemsDeclaredOnFields](../tests/view_test.go) | Declaración de ItemLabel e ItemDescription en campos del esquema. |
 | [TestUI_Screens](../tests/ui_view_test.go) | Renderizado y navegación entre pantallas de administración de salas y pisos. |
-| [TestDuplicateRoomCode](../tests/room_test.go) | Detección y rechazo de códigos de sala duplicados dentro del tenant. |
+| [TestRoom_DuplicateNamePerTenant](../tests/room_test.go) | SaveRoom rechaza un nombre repetido en el tenant y lo acepta en otro tenant o al guardar el mismo espacio. |
+| [TestRoom_DeleteEmptySpace](../tests/room_test.go) | Borrar un espacio sin turnos ni equipos lo elimina de verdad (D21). |
+| [TestRoom_DeleteInUseOffersDeactivate](../tests/room_test.go) | Borrar un espacio con equipos responde ErrRoomInUse (conflicto): la pantalla ofrece desactivarlo (D21). |
+| [TestArtifact_LeasedIsSaved](../tests/room_test.go) | Un equipo marcado «Arrendado» se guarda y se lee con esa marca (D18). |
+| [TestShift_ImportAcceptsRoomOverlapAndScreenRejectsIt](../tests/import_shift_test.go) | SaveShift rechaza un turno que se pisa en la sala; ImportShift lo acepta y ShiftConflicts lo encuentra (D15). |
+| [TestShift_ImportStillRejectsOccupantOverlap](../tests/import_shift_test.go) | ImportShift sigue rechazando que una persona tenga dos turnos a la vez (ErrOccupantOverlap). |
+| [TestShiftConflicts_OnlySameRoomSameDayOverlapping](../tests/import_shift_test.go) | ShiftConflicts solo empareja turnos activos del mismo espacio, mismo día y horas que se cruzan (contiguos no chocan). |
 | [TestListRoomDay](../tests/day_test.go) | Listado consolidado de turnos semanales y puntuales para una sala en un día. |
 | [TestShiftOverlapCases](../tests/overlap_test.go) | Cobertura exhaustiva de casos de solapamiento horario en turnos de sala. |
 | [TestOccupantOverlap](../tests/overlap_test.go) | Detección de solapamiento horario para un mismo ocupante en salas distintas. |
@@ -81,5 +88,9 @@
 | [TestMap_EditingAnExistingRecordIsSaved](../tests/artifact_save_test.go) | Editar en el mapa algo que ya existe (un piso, un espacio, un equipo) se guarda; antes se rechazaba |
 | [TestMap_LoadsWeeklyShifts](../tests/map_data_test.go) | El mapa abre con los turnos semanales guardados de cada espacio |
 | [TestMap_SkipsDeactivatedRooms](../tests/map_data_test.go) | Un espacio quitado del mapa (desactivado) no se dibuja ni se cuenta |
+| [TestMap_AssignShiftThroughTheScreenSaver](../tests/map_data_test.go) | Asignar un turno desde el diálogo del mapa guarda por el Saver de la pantalla sin enviar is_active |
 | [TestOccupantOption_CarriesTheArea](../tests/occupant_area_test.go) | La lista de profesionales trae el área de cada uno para filtrar; sin lector de áreas, vacía |
 | [TestDayBlocks_DefaultAndClinicHours](../tests/day_blocks_test.go) | Bloques mañana y tarde según horario de la clínica (HoursReader) y lectura crud de day_block_option (D9). |
+| [TestOwnRecords_SeesOnlyOwnRoomsAndShifts](../tests/own_records_test.go) | En SeesOwnRecords el profesional ve solo los espacios con turno propio, sus turnos y su propia opción de ocupante; sin vínculo falla cerrado (D16). |
+| [TestOwnRecords_WritesOnlyOwnShifts](../tests/own_records_test.go) | En SeesOwnRecords el profesional crea, cambia y borra solo sus turnos y se rechazan los ajenos; manager ve todo (D16). |
+| [TestMap_OperationToolbarUpdatesAfterReload](../tests/map_data_test.go) | Al terminar reload() en Operación, la barra superior actualiza ocupación (%) y bloques libres con los datos reales del servidor. |

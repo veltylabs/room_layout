@@ -18,8 +18,8 @@ func TestUsesDevice_FromShiftAndArtifact(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, a := range []roomlayout.RoomArtifact{
-		{TenantId: "tenantA", RoomId: box2.Id, Kind: roomlayout.ArtifactPC, Code: "PC-01", Cell: "B2", Status: roomlayout.ArtifactStatusOk, DeviceId: "pc-box2"},
-		{TenantId: "tenantA", RoomId: box3.Id, Kind: roomlayout.ArtifactPC, Code: "PC-02", Cell: "B5", Status: roomlayout.ArtifactStatusOk, DeviceId: "pc-box3"},
+		{TenantId: "tenantA", RoomId: box2.Id, Kind: roomlayout.ArtifactPC, Cell: "B2", Status: roomlayout.ArtifactStatusOk, DeviceId: "pc-box2"},
+		{TenantId: "tenantA", RoomId: box3.Id, Kind: roomlayout.ArtifactPC, Cell: "B5", Status: roomlayout.ArtifactStatusOk, DeviceId: "pc-box3"},
 	} {
 		if _, err := env.mod.SaveRoomArtifact(a); err != nil {
 			t.Fatal(err)

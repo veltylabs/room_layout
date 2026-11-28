@@ -15,7 +15,8 @@ func TestErrorKinds(t *testing.T) {
 		kind model.ErrorKind
 	}{
 		{roomlayout.ErrNotFound, model.ErrorNotFound},
-		{roomlayout.ErrCodeAlreadyExists, model.ErrorConflict},
+		{roomlayout.ErrNameAlreadyExists, model.ErrorConflict},
+		{roomlayout.ErrRoomInUse, model.ErrorConflict},
 		{roomlayout.ErrFloorInUse, model.ErrorConflict},
 		{roomlayout.ErrCategoryInUse, model.ErrorConflict},
 		{roomlayout.ErrRoomOverlap, model.ErrorConflict},

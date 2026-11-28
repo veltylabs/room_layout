@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WeekGrid · Prototipo interactivo (webtyp)</title>
+<style>
+:root {
+  --bg: #ffffff;
+  --surface: #f4f4f8;
+  --surface-sunken: #e7e7ee;
+  --ink: #1c1c1e;
+  --muted: #6e6e73;
+  --outline: #d1d1d6;
+  --grid-line: rgba(28, 28, 30, 0.09);
+  --grid-half: rgba(28, 28, 30, 0.04);
+  --primary: #3b7be8;
+  --primary-wash: rgba(59, 123, 232, 0.16);
+  --primary-ink: #1e4ea8;
+  --accent: #e8a33d;
+  --accent-wash: rgba(232, 163, 61, 0.22);
+  --danger: #c62828;
+  --danger-wash: rgba(198, 40, 40, 0.18);
+  --danger-ink: #9b1c1c;
+  --closed: repeating-linear-gradient(135deg, rgba(28,28,30,0.03) 0 6px, rgba(28,28,30,0.08) 6px 12px);
+  --shadow: 0 10px 28px rgba(0,0,0,0.16);
+}
+body.dark {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-sunken: #0a0d12;
+  --ink: #e6edf3;
+  --muted: #8b949e;
+  --outline: #30363d;
+  --grid-line: rgba(230, 237, 243, 0.10);
+  --grid-half: rgba(230, 237, 243, 0.04);
+  --primary: #6596ff;
+  --primary-wash: rgba(101, 150, 255, 0.22);
+  --primary-ink: #b3ccff;
+  --accent: #e8a33d;
+  --accent-wash: rgba(232, 163, 61, 0.26);
+  --danger: #f85149;
+  --danger-wash: rgba(248, 81, 73, 0.24);
+  --danger-ink: #ffb3ae;
+  --closed: repeating-linear-gradient(135deg, rgba(230,237,243,0.03) 0 6px, rgba(230,237,243,0.07) 6px 12px);
+  --shadow: 0 12px 32px rgba(0,0,0,0.5);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 20px;
+  min-height: 100vh;
+}
+.topbar {
+  max-width: 960px;
+  margin: 0 auto 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-radius: 14px;
+}
+.topbar h1 { margin: 0; font-size: 16px; font-weight: 800; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seg {
+  display: inline-flex;
+  background: var(--surface-sunken);
+  padding: 3px;
+  border-radius: 9px;
+  gap: 2px;
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.seg button.on {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+}
+.btn {
+  border: 1px solid var(--outline);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn:hover { background: var(--surface); }
+
+.stage {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: center;
+}
+.panel {
+  width: 380px;
+  max-width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: width 180ms ease;
+}
+.panel.wide { width: 760px; }
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.panel-head h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.sub { font-size: 12px; color: var(--muted); }
+.badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.badge.ok { background: var(--primary-wash); color: var(--primary-ink); }
+.badge.crit { background: var(--danger-wash); color: var(--danger-ink); }
+
+.guide {
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--primary-wash);
+  color: var(--ink);
+}
+.guide.crit { background: var(--danger-wash); color: var(--danger-ink); }
+
+.pro-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.pro-bar select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  padding: 0 8px;
+}
+
+/* ===== WeekGrid component ===== */
+.wg {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-rows: 26px minmax(0, 1fr);
+  background: var(--bg);
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wg-corner {
+  border-bottom: 1px solid var(--outline);
+  border-right: 1px solid var(--outline);
+  background: var(--surface);
+}
+.wg-days {
+  display: grid;
+  border-bottom: 1px solid var(--outline);
+  background: var(--surface);
+}
+.wg-day-hdr {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--grid-line);
+}
+.wg-day-hdr:first-child { border-left: 0; }
+
+.wg-hours {
+  position: relative;
+  border-right: 1px solid var(--outline);
+  background: var(--surface);
+  height: 440px;
+}
+.wg-hour-lbl {
+  position: absolute;
+  left: 0;
+  right: 4px;
+  transform: translateY(-50%);
+  text-align: right;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.wg-canvas {
+  position: relative;
+  height: 440px;
+  display: grid;
+  touch-action: none;
+  cursor: crosshair;
+}
+.wg-col {
+  position: relative;
+  border-left: 1px solid var(--grid-line);
+  height: 100%;
+  background-image:
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-half) 1px, transparent 1px);
+}
+.wg-col:first-child { border-left: 0; }
+.wg-closed {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--closed);
+  pointer-events: none;
+}
+
+.wg-block {
+  position: absolute;
+  border-radius: 7px;
+  padding: 2px 3px;
+  font-size: 10px;
+  line-height: 1.1;
+  overflow: hidden;
+  cursor: grab;
+  border: 1.5px solid var(--block-color, var(--primary));
+  background: var(--block-bg, var(--primary-wash));
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  transition: box-shadow 120ms ease;
+  z-index: 2;
+}
+.wg-block:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.14); z-index: 4; }
+.wg-block.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-wash), 0 4px 12px rgba(0,0,0,0.18);
+  z-index: 5;
+}
+.wg-block.conflict {
+  border-color: var(--danger);
+  background: var(--danger-wash);
+  color: var(--danger-ink);
+}
+.wg-block.dragging {
+  opacity: 0.92;
+  cursor: grabbing;
+  box-shadow: var(--shadow);
+  z-index: 10;
+}
+.wg-block-time {
+  flex: none;
+  font-weight: 800;
+  font-size: 8.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1;
+  opacity: 0.9;
+}
+.wg-block-name {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 10px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 100%;
+  padding: 2px 0;
+}
+.panel.wide .wg-block:not(.narrow-lane) .wg-block-name {
+  writing-mode: horizontal-tb;
+  transform: none;
+  max-width: 100%;
+}
+.wg-handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7px;
+  cursor: ns-resize;
+}
+.wg-handle.top { top: 0; }
+.wg-handle.bottom { bottom: 0; }
+.wg-handle::after {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 2px;
+  margin: 2px auto 0;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.wg-block:hover .wg-handle::after,
+.wg-block.dragging .wg-handle::after { opacity: 0.45; }
+
+/* Live floating range pill while dragging */
+.wg-pill {
+  position: fixed;
+  pointer-events: none;
+  z-index: 50;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 5px 10px;
+  border-radius: 99px;
+  box-shadow: var(--shadow);
+  transform: translate(-50%, -135%);
+  white-space: nowrap;
+  display: none;
+}
+
+/* Compact popover when tapping a block */
+.popover {
+  position: fixed;
+  z-index: 40;
+  background: var(--bg);
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow);
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  width: 230px;
+}
+.popover.open { display: flex; }
+.popover-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.popover-title { font-size: 13px; font-weight: 700; }
+.popover-time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.popover select {
+  height: 34px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  padding: 0 8px;
+}
+.popover-actions { display: flex; justify-content: space-between; gap: 6px; }
+.btn-danger {
+  border: 1px solid var(--danger);
+  background: var(--danger-wash);
+  color: var(--danger-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.toast {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+  z-index: 60;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>WeekGrid · Prototipo interactivo</h1>
+  <div class="controls">
+    <div class="seg" id="modeSeg">
+      <button data-mode="room" class="on">Ocupación de sala</button>
+      <button data-mode="pro">Horario del profesional</button>
+    </div>
+    <div class="seg" id="widthSeg">
+      <button data-w="narrow" class="on">Panel (380px)</button>
+      <button data-w="wide">Ancho (760px)</button>
+    </div>
+    <div class="seg" id="stepSeg">
+      <button data-step="30" class="on">30 min</button>
+      <button data-step="15">15 min</button>
+    </div>
+    <button class="btn" id="themeBtn">Tema oscuro</button>
+    <button class="btn" id="resetBtn">Reiniciar datos</button>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="panel" id="panel">
+    <div class="panel-head">
+      <div>
+        <h2 id="panelTitle">Ginecología</h2>
+        <div class="sub" id="panelSub">Piso 2 · horario clínica 08:00–18:00 (Sáb hasta 13:00)</div>
+      </div>
+      <span class="badge crit" id="statusBadge">2 choques</span>
+    </div>
+
+    <div class="guide crit" id="guideBox"></div>
+
+    <div class="pro-bar" id="proBar">
+      <label for="newProSel"><strong>Al arrastrar libre, asignar a:</strong></label>
+      <select id="newProSel"></select>
+    </div>
+
+    <div class="wg" id="weekGrid">
+      <div class="wg-corner"></div>
+      <div class="wg-days" id="wgDays"></div>
+      <div class="wg-hours" id="wgHours"></div>
+      <div class="wg-canvas" id="wgCanvas"></div>
+    </div>
+  </div>
+</div>
+
+<div class="wg-pill" id="dragPill">09:00 – 12:00</div>
+
+<div class="popover" id="popover">
+  <div class="popover-head">
+    <div>
+      <div class="popover-title" id="popTitle"></div>
+      <div class="popover-time" id="popTime"></div>
+    </div>
+    <button class="btn" id="popClose" style="padding:2px 7px">✕</button>
+  </div>
+  <label id="popRoomWrap" style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);font-weight:600">
+    Mover a otra sala
+    <select id="popRoomSel"></select>
+  </label>
+  <div class="popover-actions">
+    <button class="btn-danger" id="popDelete">Quitar turno</button>
+    <button class="btn" id="popDone">Listo</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const DAYS = [
+    { id: 1, label: 'Lun', open: 8*60, close: 18*60 },
+    { id: 2, label: 'Mar', open: 8*60, close: 18*60 },
+    { id: 3, label: 'Mié', open: 8*60, close: 18*60 },
+    { id: 4, label: 'Jue', open: 8*60, close: 18*60 },
+    { id: 5, label: 'Vie', open: 8*60, close: 18*60 },
+    { id: 6, label: 'Sáb', open: 8*60, close: 13*60 },
+  ];
+  const MIN_START = 8 * 60;
+  const MAX_END = 18 * 60;
+  const TOTAL_MIN = MAX_END - MIN_START;
+
+  const ROOMS = ['Ginecología', 'Consulta 1', 'Consulta 2', 'Ecografía 2', 'Podología'];
+  const PROS = [
+    { id: 'katia', name: 'Katia Sepúlveda', color: '#3b7be8', bg: 'rgba(59,123,232,0.18)' },
+    { id: 'maria', name: 'Dra. María Maldonado', color: '#8a3ea8', bg: 'rgba(138,62,168,0.18)' },
+    { id: 'antonia', name: 'Antonia Ortiz', color: '#0e8a6d', bg: 'rgba(14,138,109,0.18)' },
+    { id: 'carlos', name: 'Dr. Carlos Soto', color: '#c46b1a', bg: 'rgba(196,107,26,0.18)' },
+  ];
+
+  function initialRoomShifts() {
+    return [
+      // Ejemplo 1: dos profesionales compartiendo la misma mañana SIN choque (08:00-10:30 y 10:30-13:00)
+      { id: 's1', day: 1, start: 8*60, end: 10*60+30, pro: 'katia', room: 'Ginecología' },
+      { id: 's2', day: 1, start: 10*60+30, end: 13*60, pro: 'antonia', room: 'Ginecología' },
+      { id: 's3', day: 1, start: 14*60, end: 17*60+30, pro: 'katia', room: 'Ginecología' },
+      // Martes normal
+      { id: 's4', day: 2, start: 9*60, end: 13*60, pro: 'katia', room: 'Ginecología' },
+      { id: 's5', day: 2, start: 14*60, end: 17*60+30, pro: 'katia', room: 'Ginecología' },
+      // Miércoles CON CHOQUE en la tarde (14:00-17:30 vs 15:30-18:00)
+      { id: 's6', day: 3, start: 9*60, end: 13*60, pro: 'katia', room: 'Ginecología' },
+      { id: 's7', day: 3, start: 14*60, end: 17*60+30, pro: 'katia', room: 'Ginecología' },
+      { id: 's8', day: 3, start: 15*60+30, end: 18*60, pro: 'maria', room: 'Ginecología' },
+      // Viernes CON CHOQUE en la tarde
+      { id: 's9', day: 5, start: 9*60, end: 13*60, pro: 'katia', room: 'Ginecología' },
+      { id: 's10', day: 5, start: 14*60, end: 17*60+30, pro: 'katia', room: 'Ginecología' },
+      { id: 's11', day: 5, start: 15*60+30, end: 18*60, pro: 'maria', room: 'Ginecología' },
+      // Sábado mañana
+      { id: 's12', day: 6, start: 8*60+30, end: 12*60+30, pro: 'antonia', room: 'Ginecología' },
+    ];
+  }
+
+  function initialProShifts() {
+    return [
+      // Igual que la referencia Pa100T: Mar y Jue 10:00–13:00 y 13:30–18:00 (sin campo colación: el hueco ES la colación)
+      { id: 'p1', day: 2, start: 10*60, end: 13*60, pro: 'maria', room: 'Ginecología' },
+      { id: 'p2', day: 2, start: 13*60+30, end: 18*60, pro: 'maria', room: 'Ginecología' },
+      { id: 'p3', day: 4, start: 10*60, end: 13*60, pro: 'maria', room: 'Ginecología' },
+      { id: 'p4', day: 4, start: 13*60+30, end: 18*60, pro: 'maria', room: 'Ginecología' },
+    ];
+  }
+
+  let mode = 'room'; // 'room' | 'pro'
+  let step = 30;
+  let roomShifts = initialRoomShifts();
+  let proShifts = initialProShifts();
+  let selectedId = null;
+  let drag = null;
+  let nextId = 100;
+
+  const $ = id => document.getElementById(id);
+  const fmtMin = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const snap = m => Math.round(m / step) * step;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const proOf = id => PROS.find(p => p.id === id) || PROS[0];
+  const dayOf = d => DAYS.find(x => x.id === d) || DAYS[0];
+  const activeShifts = () => mode === 'room' ? roomShifts.filter(s => s.room === 'Ginecología') : proShifts;
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function findConflicts(list) {
+    const ids = new Set();
+    let pairs = 0;
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j];
+        if (a.day === b.day && a.start < b.end && b.start < a.end) {
+          ids.add(a.id);
+          ids.add(b.id);
+          pairs++;
+        }
+      }
+    }
+    return { ids, pairs };
+  }
+
+  // Assign side-by-side lanes for overlapping blocks within a day
+  function layoutDay(dayList) {
+    const sorted = [...dayList].sort((a, b) => a.start - b.start || a.end - b.end);
+    const out = new Map();
+    let cluster = [];
+    let clusterEnd = -1;
+    function flush() {
+      if (!cluster.length) return;
+      const cols = [];
+      cluster.forEach(item => {
+        let placed = -1;
+        for (let c = 0; c < cols.length; c++) {
+          if (cols[c] <= item.start) { placed = c; break; }
+        }
+        if (placed === -1) { placed = cols.length; cols.push(item.end); }
+        else cols[placed] = item.end;
+        out.set(item.id, { lane: placed, lanes: 0 });
+      });
+      cluster.forEach(item => { out.get(item.id).lanes = cols.length; });
+      cluster = [];
+    }
+    for (const s of sorted) {
+      if (cluster.length && s.start >= clusterEnd) flush();
+      cluster.push(s);
+      clusterEnd = Math.max(clusterEnd, s.end);
+    }
+    flush();
+    return out;
+  }
+
+  function closePopover() {
+    $('popover').classList.remove('open');
+    selectedId = null;
+    render();
+  }
+
+  function openPopover(shift, clientX, clientY) {
+    selectedId = shift.id;
+    render();
+    const pop = $('popover');
+    const p = proOf(shift.pro);
+    $('popTitle').textContent = mode === 'room' ? p.name : dayOf(shift.day).label;
+    $('popTime').textContent = dayOf(shift.day).label + ' · ' + fmtMin(shift.start) + '–' + fmtMin(shift.end);
+    $('popRoomWrap').style.display = mode === 'room' ? 'flex' : 'none';
+    const sel = $('popRoomSel');
+    sel.innerHTML = ROOMS.map(r => `<option value="${r}" ${r === shift.room ? 'selected' : ''}>${r}</option>`).join('');
+    sel.onchange = () => {
+      shift.room = sel.value;
+      showToast(`${p.name} movido a ${shift.room}`);
+      closePopover();
+    };
+    $('popDelete').onclick = () => {
+      if (mode === 'room') roomShifts = roomShifts.filter(x => x.id !== shift.id);
+      else proShifts = proShifts.filter(x => x.id !== shift.id);
+      showToast('Turno quitado');
+      closePopover();
+    };
+    pop.classList.add('open');
+    const left = clamp(clientX - 115, 12, window.innerWidth - 242);
+    const top = clamp(clientY + 12, 12, window.innerHeight - 170);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  function render() {
+    const list = activeShifts();
+    const { ids: conflictIds, pairs: conflictPairs } = findConflicts(list);
+
+    // Header & guide
+    if (mode === 'room') {
+      $('panelTitle').textContent = 'Ginecología';
+      $('panelSub').textContent = 'Piso 2 · Lun muestra 2 profesionales sin choque; Mié/Vie muestran choque';
+      $('proBar').style.display = 'flex';
+      if (conflictPairs > 0) {
+        $('statusBadge').className = 'badge crit';
+        $('statusBadge').textContent = conflictPairs + (conflictPairs === 1 ? ' choque' : ' choques');
+        $('guideBox').className = 'guide crit';
+        $('guideBox').innerHTML = '<strong>Choque visible por hora:</strong> arrastra un bloque rojo hacia otro día/hora o acorta su borde. Toca un bloque para moverlo a otra sala o quitarlo.';
+      } else {
+        $('statusBadge').className = 'badge ok';
+        $('statusBadge').textContent = 'Sin choques';
+        $('guideBox').className = 'guide';
+        $('guideBox').innerHTML = '<strong>Todo ordenado:</strong> arrastra en un espacio libre para agregar un turno, o arrastra un bloque/borde para ajustarlo.';
+      }
+    } else {
+      $('panelTitle').textContent = 'Dra. María Maldonado';
+      $('panelSub').textContent = 'Horario semanal · sin campo colación (el hueco entre bloques es el descanso)';
+      $('proBar').style.display = 'none';
+      $('statusBadge').className = 'badge ok';
+      $('statusBadge').textContent = list.length + ' franjas';
+      $('guideBox').className = 'guide';
+      $('guideBox').innerHTML = '<strong>Arrastra en cualquier día</strong> para definir tus horas de atención. Arrastra bordes para ajustar inicio/fin, o toca una franja para quitarla.';
+    }
+
+    // Days header
+    const daysEl = $('wgDays');
+    daysEl.style.gridTemplateColumns = `repeat(${DAYS.length}, minmax(0, 1fr))`;
+    daysEl.innerHTML = DAYS.map(d => `<div class="wg-day-hdr">${d.label}</div>`).join('');
+
+    // Hour axis
+    const hoursEl = $('wgHours');
+    let hHtml = '';
+    for (let h = 8; h <= 18; h++) {
+      const pct = ((h * 60 - MIN_START) / TOTAL_MIN) * 100;
+      if (h > 8 && h < 18) {
+        hHtml += `<div class="wg-hour-lbl" style="top:${pct}%">${String(h).padStart(2,'0')}:00</div>`;
+      } else if (h === 8) {
+        hHtml += `<div class="wg-hour-lbl" style="top:8px">08:00</div>`;
+      } else {
+        hHtml += `<div class="wg-hour-lbl" style="bottom:0;transform:none">18:00</div>`;
+      }
+    }
+    hoursEl.innerHTML = hHtml;
+
+    // Columns
+    const canvas = $('wgCanvas');
+    canvas.style.gridTemplateColumns = `repeat(${DAYS.length}, minmax(0, 1fr))`;
+    canvas.innerHTML = '';
+
+    const hourPct = (60 / TOTAL_MIN) * 100;
+    const halfPct = (30 / TOTAL_MIN) * 100;
+
+    DAYS.forEach(d => {
+      const col = document.createElement('div');
+      col.className = 'wg-col';
+      col.dataset.day = d.id;
+      col.style.backgroundSize = `100% ${hourPct}%, 100% ${halfPct}%`;
+
+      if (d.close < MAX_END) {
+        const closed = document.createElement('div');
+        closed.className = 'wg-closed';
+        closed.style.top = ((d.close - MIN_START) / TOTAL_MIN) * 100 + '%';
+        closed.style.bottom = '0';
+        col.appendChild(closed);
+      }
+
+      const dayItems = list.filter(s => s.day === d.id);
+      const lanes = layoutDay(dayItems);
+
+      dayItems.forEach(s => {
+        const p = proOf(s.pro);
+        const ln = lanes.get(s.id) || { lane: 0, lanes: 1 };
+        const el = document.createElement('div');
+        el.className = 'wg-block';
+        if (conflictIds.has(s.id)) el.classList.add('conflict');
+        if (ln.lanes > 1) el.classList.add('narrow-lane');
+        if (selectedId === s.id) el.classList.add('selected');
+        if (drag && drag.id === s.id) el.classList.add('dragging');
+        el.dataset.id = s.id;
+        el.style.setProperty('--block-color', p.color);
+        el.style.setProperty('--block-bg', p.bg);
+        el.style.top = ((s.start - MIN_START) / TOTAL_MIN) * 100 + '%';
+        el.style.height = ((s.end - s.start) / TOTAL_MIN) * 100 + '%';
+        const w = 100 / ln.lanes;
+        el.style.left = `calc(${ln.lane * w}% + 2px)`;
+        el.style.width = `calc(${w}% - 4px)`;
+        el.title = `${p.name} · ${d.label} ${fmtMin(s.start)}–${fmtMin(s.end)}`;
+
+        el.innerHTML = `
+          <div class="wg-handle top" data-edge="top"></div>
+          <div class="wg-block-time">${fmtMin(s.start)}</div>
+          ${mode === 'room' ? `<div class="wg-block-name">${p.name}</div>` : ''}
+          <div class="wg-block-time">${fmtMin(s.end)}</div>
+          <div class="wg-handle bottom" data-edge="bottom"></div>
+        `;
+        col.appendChild(el);
+      });
+
+      canvas.appendChild(col);
+    });
+  }
+
+  function pointerToDayMin(e) {
+    const rect = $('wgCanvas').getBoundingClientRect();
+    const rx = clamp((e.clientX - rect.left) / rect.width, 0, 0.9999);
+    const ry = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+    const dayIdx = Math.floor(rx * DAYS.length);
+    const day = DAYS[dayIdx];
+    const min = clamp(snap(MIN_START + ry * TOTAL_MIN), day.open, day.close);
+    return { day, min };
+  }
+
+  function updatePill(e, day, start, end) {
+    const pill = $('dragPill');
+    pill.textContent = `${day.label} · ${fmtMin(start)} – ${fmtMin(end)}`;
+    pill.style.left = e.clientX + 'px';
+    pill.style.top = e.clientY + 'px';
+    pill.style.display = 'block';
+  }
+
+  $('wgCanvas').addEventListener('pointerdown', e => {
+    $('popover').classList.remove('open');
+    const blockEl = e.target.closest('.wg-block');
+    const handleEl = e.target.closest('.wg-handle');
+    const { day, min } = pointerToDayMin(e);
+
+    if (blockEl) {
+      const id = blockEl.dataset.id;
+      const list = activeShifts();
+      const sh = list.find(x => x.id === id);
+      if (!sh) return;
+      const kind = handleEl ? (handleEl.dataset.edge === 'top' ? 'resize-top' : 'resize-bottom') : 'move';
+      drag = {
+        kind, id, shift: sh,
+        origDay: sh.day, origStart: sh.start, origEnd: sh.end,
+        offsetMin: min - sh.start,
+        startX: e.clientX, startY: e.clientY, moved: false
+      };
+    } else {
+      if (min >= day.close) return;
+      const id = 'n' + (nextId++);
+      const newEnd = Math.min(min + Math.max(step, 60), day.close);
+      const sh = {
+        id, day: day.id, start: min, end: newEnd,
+        pro: mode === 'room' ? $('newProSel').value : 'maria',
+        room: 'Ginecología'
+      };
+      if (mode === 'room') roomShifts.push(sh); else proShifts.push(sh);
+      drag = {
+        kind: 'create', id, shift: sh, anchorMin: min,
+        startX: e.clientX, startY: e.clientY, moved: true
+      };
+      updatePill(e, day, sh.start, sh.end);
+      render();
+    }
+    $('wgCanvas').setPointerCapture(e.pointerId);
+  });
+
+  $('wgCanvas').addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 5) {
+      drag.moved = true;
+    }
+    if (!drag.moved) return;
+
+    const { day, min } = pointerToDayMin(e);
+    const sh = drag.shift;
+    const dBounds = dayOf(drag.kind === 'move' ? day.id : sh.day);
+
+    if (drag.kind === 'create') {
+      const a = Math.min(drag.anchorMin, min);
+      const b = Math.max(drag.anchorMin, min);
+      sh.start = clamp(a, dBounds.open, dBounds.close - step);
+      sh.end = clamp(Math.max(b, sh.start + step), sh.start + step, dBounds.close);
+    } else if (drag.kind === 'resize-top') {
+      sh.start = clamp(min, dBounds.open, sh.end - step);
+    } else if (drag.kind === 'resize-bottom') {
+      sh.end = clamp(min, sh.start + step, dBounds.close);
+    } else if (drag.kind === 'move') {
+      const dur = drag.origEnd - drag.origStart;
+      sh.day = day.id;
+      sh.start = clamp(snap(min - drag.offsetMin), day.open, Math.max(day.open, day.close - dur));
+      sh.end = Math.min(sh.start + dur, day.close);
+    }
+
+    updatePill(e, dayOf(sh.day), sh.start, sh.end);
+    render();
+  });
+
+  $('wgCanvas').addEventListener('pointerup', e => {
+    if (!drag) return;
+    $('dragPill').style.display = 'none';
+    const d = drag;
+    drag = null;
+
+    if (!d.moved) {
+      openPopover(d.shift, e.clientX, e.clientY);
+      return;
+    }
+    const sh = d.shift;
+    const label = `${dayOf(sh.day).label} ${fmtMin(sh.start)}–${fmtMin(sh.end)}`;
+    if (d.kind === 'create') showToast('Guardado: ' + label);
+    else showToast('Ajustado: ' + label);
+    render();
+  });
+
+  // UI controls
+  $('newProSel').innerHTML = PROS.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  $('popClose').onclick = closePopover;
+  $('popDone').onclick = closePopover;
+
+  $('modeSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    mode = b.dataset.mode;
+    [...$('modeSeg').children].forEach(x => x.classList.toggle('on', x === b));
+    closePopover();
+  });
+  $('widthSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $('panel').classList.toggle('wide', b.dataset.w === 'wide');
+    [...$('widthSeg').children].forEach(x => x.classList.toggle('on', x === b));
+  });
+  $('stepSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    step = Number(b.dataset.step);
+    [...$('stepSeg').children].forEach(x => x.classList.toggle('on', x === b));
+    showToast(`Salto ajustado a ${step} min`);
+  });
+  $('themeBtn').onclick = () => {
+    document.body.classList.toggle('dark');
+    $('themeBtn').textContent = document.body.classList.contains('dark') ? 'Tema claro' : 'Tema oscuro';
+  };
+  $('resetBtn').onclick = () => {
+    roomShifts = initialRoomShifts();
+    proShifts = initialProShifts();
+    closePopover();
+    showToast('Datos reiniciados');
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

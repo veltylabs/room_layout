@@ -40,7 +40,6 @@ func TestScreenSaveAndDelete(t *testing.T) {
 	// Save a room
 	r := &roomlayout.Room{
 		FloorId:  floorID,
-		Code:     "B01",
 		Name:     "Box 1",
 		IsActive: true,
 	}
@@ -49,11 +48,11 @@ func TestScreenSaveAndDelete(t *testing.T) {
 		t.Fatalf("failed to save room: %v", lastErr)
 	}
 
-	// A second room with the same code: the screen gets a conflict, not a 500.
-	dup := &roomlayout.Room{FloorId: floorID, Code: "B01", Name: "Box 1 bis", IsActive: true}
+	// A second active space with the same name: the screen gets a conflict, not a 500.
+	dup := &roomlayout.Room{FloorId: floorID, Name: "box 1", IsActive: true}
 	vRoom.(view.Saver).Save([]model.Model{dup}, done)
 	if model.KindOf(lastErr) != model.ErrorConflict {
-		t.Fatalf("duplicate room code: want a conflict on the client, got %v", lastErr)
+		t.Fatalf("duplicate space name: want a conflict on the client, got %v", lastErr)
 	}
 	lastErr = nil
 

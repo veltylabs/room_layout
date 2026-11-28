@@ -17,16 +17,73 @@ func trimmed(field, value string) (string, error) {
 	return v, nil
 }
 
-// checkCodeFree rechaza un código de sala que ya usa otra sala (exceptId es la propia sala al actualizar, "" al crear).
-// Ejemplo: err := checkCodeFree(tx, "B-101", "")   // ErrCodeAlreadyExists si ya existe
-func checkCodeFree(tx crud.Tx, code, exceptId string) error {
-	rows, err := allRows(tx, func() model.Model { return &Room{} }, storage.Eq(Room_.Code, code))
+// checkNameFree rechaza un nombre que ya usa otro espacio activo (exceptId es el propio espacio al actualizar, "" al
+// crear). Compara sin mayúsculas ni espacios de más: «Dental 1» y «dental  1» son el mismo nombre (D19).
+// Ejemplo: err := checkNameFree(tx, "Dental 1", "")   // ErrNameAlreadyExists si otro activo ya se llama así
+func checkNameFree(tx crud.Tx, name, exceptId string) error {
+	rows, err := allRows(tx, func() model.Model { return &Room{} }, storage.Eq(Room_.IsActive, true))
+	if err != nil {
+		return err
+	}
+	want := nameKey(name)
+	for _, r := range rows {
+		rm := r.(*Room)
+		if rm.Id != exceptId && nameKey(rm.Name) == want {
+			return ErrNameAlreadyExists
+		}
+	}
+	return nil
+}
+
+// nameKey es la forma de un nombre con la que se comparan dos espacios: minúsculas y un solo espacio entre palabras.
+// Ejemplo: nameKey("  Dental   1 ")   // "dental 1"
+func nameKey(name string) string {
+	lower := fmt.ToLower(name)
+	out := make([]byte, 0, len(lower))
+	space := false
+	for i := 0; i < len(lower); i++ {
+		c := lower[i]
+		if c == ' ' || c == '\t' {
+			space = len(out) > 0
+			continue
+		}
+		if space {
+			out = append(out, ' ')
+			space = false
+		}
+		out = append(out, c)
+	}
+	return string(out)
+}
+
+// checkRoomUnused rechaza borrar un espacio que tiene turnos (activos o no) o equipos: ese se desactiva (D21).
+// Ejemplo: err := checkRoomUnused(tx, "r1")   // ErrRoomInUse si tiene turnos o equipos
+func checkRoomUnused(tx crud.Tx, roomId string) error {
+	_, hasShift, err := firstRow(tx, func() model.Model { return &RoomShift{} }, storage.Eq(RoomShift_.RoomId, roomId))
+	if err != nil {
+		return err
+	}
+	_, hasArtifact, err := firstRow(tx, func() model.Model { return &RoomArtifact{} }, storage.Eq(RoomArtifact_.RoomId, roomId))
+	if err != nil {
+		return err
+	}
+	if hasShift || hasArtifact {
+		return ErrRoomInUse
+	}
+	return nil
+}
+
+// deleteRoomCategories borra las categorías habilitadas de un espacio (antes de borrarlo).
+// Ejemplo: err := deleteRoomCategories(tx, "r1")
+func deleteRoomCategories(tx crud.Tx, roomId string) error {
+	rows, err := allRows(tx, func() model.Model { return &RoomCategory{} }, storage.Eq(RoomCategory_.RoomId, roomId))
 	if err != nil {
 		return err
 	}
 	for _, r := range rows {
-		if r.(*Room).Id != exceptId {
-			return ErrCodeAlreadyExists
+		c := r.(*RoomCategory)
+		if err := tx.Delete(&RoomCategory{}, model.JoinKey(c.RoomId, c.CategoryId)); err != nil {
+			return err
 		}
 	}
 	return nil

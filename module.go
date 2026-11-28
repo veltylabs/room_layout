@@ -15,10 +15,11 @@ type Deps struct {
 	TenantID   string             // requerido
 	Zone       time.Zone          // requerido
 	Hours      HoursReader        // opcional
-	Devices    DeviceReader       // opcional: sin él, un PC del mapa no se puede vincular a su equipo de red
-	Areas      OccupantAreaReader // opcional: el área de cada ocupante, para filtrar la lista de profesionales
-	Publisher  events.Publisher   // opcional
-	Clock      func() time.Nano   // opcional
+	Devices        DeviceReader         // opcional: sin él, un PC del mapa no se puede vincular a su equipo de red
+	Areas          OccupantAreaReader   // opcional: el área de cada ocupante, para filtrar la lista de profesionales
+	OccupantByUser OccupantByUserReader // opcional: traduce userID → occupantID para SeesOwnRecords (D16)
+	Publisher      events.Publisher     // opcional
+	Clock          func() time.Nano     // opcional
 }
 
 type Module struct {

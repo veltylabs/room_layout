@@ -119,7 +119,6 @@ type Room struct {
 	Id string
 	TenantId string
 	FloorId string
-	Code string
 	Name string
 	Notes string
 	IsActive bool
@@ -130,7 +129,7 @@ func (m *Room) ModelName() string { return "room_space" }
 
 func (m *Room) Schema() []model.Field { return RoomModel.Fields }
 
-func (m *Room) Pointers() []any { return []any{&m.RoomType, &m.Cells, &m.Id, &m.TenantId, &m.FloorId, &m.Code, &m.Name, &m.Notes, &m.IsActive, (*int64)(&m.UpdatedAt)} }
+func (m *Room) Pointers() []any { return []any{&m.RoomType, &m.Cells, &m.Id, &m.TenantId, &m.FloorId, &m.Name, &m.Notes, &m.IsActive, (*int64)(&m.UpdatedAt)} }
 
 func (m *Room) IsNil() bool { return m == nil }
 
@@ -140,7 +139,6 @@ func (m *Room) EncodeFields(w model.FieldWriter) {
 	if m.Id != "" { w.String("id", m.Id) }
 	w.String("tenant_id", m.TenantId)
 	w.String("floor_id", m.FloorId)
-	w.String("code", m.Code)
 	w.String("name", m.Name)
 	if m.Notes != "" { w.String("notes", m.Notes) }
 	w.Bool("is_active", m.IsActive)
@@ -153,7 +151,6 @@ func (m *Room) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("id"); ok { m.Id = v }
 	if v, ok := r.String("tenant_id"); ok { m.TenantId = v }
 	if v, ok := r.String("floor_id"); ok { m.FloorId = v }
-	if v, ok := r.String("code"); ok { m.Code = v }
 	if v, ok := r.String("name"); ok { m.Name = v }
 	if v, ok := r.String("notes"); ok { m.Notes = v }
 	if v, ok := r.Bool("is_active"); ok { m.IsActive = v }
@@ -177,7 +174,7 @@ func (*Room) Allow() model.Action     { return RoomModel.Allow }
 func (*RoomList) Allow() model.Action { return RoomModel.Allow }
 
 func (m *Room) Item() model.Item {
-	return model.Item{ID: m.Id, Label: m.Code, Description: m.Name}
+	return model.Item{ID: m.Id, Label: m.Name}
 }
 
 var Room_ = struct {
@@ -186,7 +183,6 @@ var Room_ = struct {
 	Id string
 	TenantId string
 	FloorId string
-	Code string
 	Name string
 	Notes string
 	IsActive string
@@ -197,7 +193,6 @@ var Room_ = struct {
 	Id: "id",
 	TenantId: "tenant_id",
 	FloorId: "floor_id",
-	Code: "code",
 	Name: "name",
 	Notes: "notes",
 	IsActive: "is_active",
@@ -232,20 +227,20 @@ type RoomArtifact struct {
 	TenantId string
 	RoomId string
 	Kind string
-	Code string
 	Cell string
 	Status string
 	Reason string
 	NextMaintenance string
 	Items string
 	DeviceId string
+	Leased bool
 }
 
 func (m *RoomArtifact) ModelName() string { return "room_artifact" }
 
 func (m *RoomArtifact) Schema() []model.Field { return RoomArtifactModel.Fields }
 
-func (m *RoomArtifact) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.RoomId, &m.Kind, &m.Code, &m.Cell, &m.Status, &m.Reason, &m.NextMaintenance, &m.Items, &m.DeviceId} }
+func (m *RoomArtifact) Pointers() []any { return []any{&m.Id, &m.TenantId, &m.RoomId, &m.Kind, &m.Cell, &m.Status, &m.Reason, &m.NextMaintenance, &m.Items, &m.DeviceId, &m.Leased} }
 
 func (m *RoomArtifact) IsNil() bool { return m == nil }
 
@@ -254,13 +249,13 @@ func (m *RoomArtifact) EncodeFields(w model.FieldWriter) {
 	w.String("tenant_id", m.TenantId)
 	w.String("room_id", m.RoomId)
 	w.String("kind", m.Kind)
-	w.String("code", m.Code)
 	w.String("cell", m.Cell)
 	w.String("status", m.Status)
 	w.String("reason", m.Reason)
 	w.String("next_maintenance", m.NextMaintenance)
 	w.String("items", m.Items)
 	if m.DeviceId != "" { w.String("device_id", m.DeviceId) }
+	if m.Leased { w.Bool("leased", m.Leased) }
 }
 
 func (m *RoomArtifact) DecodeFields(r model.FieldReader) {
@@ -268,13 +263,13 @@ func (m *RoomArtifact) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("tenant_id"); ok { m.TenantId = v }
 	if v, ok := r.String("room_id"); ok { m.RoomId = v }
 	if v, ok := r.String("kind"); ok { m.Kind = v }
-	if v, ok := r.String("code"); ok { m.Code = v }
 	if v, ok := r.String("cell"); ok { m.Cell = v }
 	if v, ok := r.String("status"); ok { m.Status = v }
 	if v, ok := r.String("reason"); ok { m.Reason = v }
 	if v, ok := r.String("next_maintenance"); ok { m.NextMaintenance = v }
 	if v, ok := r.String("items"); ok { m.Items = v }
 	if v, ok := r.String("device_id"); ok { m.DeviceId = v }
+	if v, ok := r.Bool("leased"); ok { m.Leased = v }
 }
 
 type RoomArtifactList []*RoomArtifact
@@ -294,7 +289,7 @@ func (*RoomArtifact) Allow() model.Action     { return RoomArtifactModel.Allow }
 func (*RoomArtifactList) Allow() model.Action { return RoomArtifactModel.Allow }
 
 func (m *RoomArtifact) Item() model.Item {
-	return model.Item{ID: m.Id, Label: m.Code, Description: m.Kind}
+	return model.Item{ID: m.Id, Label: m.Kind}
 }
 
 var RoomArtifact_ = struct {
@@ -302,25 +297,25 @@ var RoomArtifact_ = struct {
 	TenantId string
 	RoomId string
 	Kind string
-	Code string
 	Cell string
 	Status string
 	Reason string
 	NextMaintenance string
 	Items string
 	DeviceId string
+	Leased string
 }{
 	Id: "id",
 	TenantId: "tenant_id",
 	RoomId: "room_id",
 	Kind: "kind",
-	Code: "code",
 	Cell: "cell",
 	Status: "status",
 	Reason: "reason",
 	NextMaintenance: "next_maintenance",
 	Items: "items",
 	DeviceId: "device_id",
+	Leased: "leased",
 }
 
 func ReadOneRoomArtifact(qb *orm.QB, model *RoomArtifact) (*RoomArtifact, error) {
@@ -483,6 +478,10 @@ func (m *RoomShift) Validate(action byte) error {
 
 func (*RoomShift) Allow() model.Action     { return RoomShiftModel.Allow }
 func (*RoomShiftList) Allow() model.Action { return RoomShiftModel.Allow }
+
+func (m *RoomShift) Item() model.Item {
+	return model.Item{ID: m.Id, Label: m.OccupantLabel}
+}
 
 var RoomShift_ = struct {
 	Id string
@@ -844,7 +843,7 @@ type DayShift struct {
 	Date string
 	ShiftId string
 	RoomId string
-	RoomCode string
+	RoomName string
 	CategoryId string
 	CategoryLabel string
 	OccupantId string
@@ -860,7 +859,7 @@ func (m *DayShift) Wire() bool { return true }
 
 func (m *DayShift) Schema() []model.Field { return DayShiftModel.Fields }
 
-func (m *DayShift) Pointers() []any { return []any{&m.Date, &m.ShiftId, &m.RoomId, &m.RoomCode, &m.CategoryId, &m.CategoryLabel, &m.OccupantId, &m.OccupantLabel, &m.Start, &m.End, &m.IsWeekly} }
+func (m *DayShift) Pointers() []any { return []any{&m.Date, &m.ShiftId, &m.RoomId, &m.RoomName, &m.CategoryId, &m.CategoryLabel, &m.OccupantId, &m.OccupantLabel, &m.Start, &m.End, &m.IsWeekly} }
 
 func (m *DayShift) IsNil() bool { return m == nil }
 
@@ -868,7 +867,7 @@ func (m *DayShift) EncodeFields(w model.FieldWriter) {
 	if m.Date != "" { w.String("date", m.Date) }
 	if m.ShiftId != "" { w.String("shift_id", m.ShiftId) }
 	if m.RoomId != "" { w.String("room_id", m.RoomId) }
-	if m.RoomCode != "" { w.String("room_code", m.RoomCode) }
+	if m.RoomName != "" { w.String("room_name", m.RoomName) }
 	if m.CategoryId != "" { w.String("category_id", m.CategoryId) }
 	if m.CategoryLabel != "" { w.String("category_label", m.CategoryLabel) }
 	if m.OccupantId != "" { w.String("occupant_id", m.OccupantId) }
@@ -882,7 +881,7 @@ func (m *DayShift) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("date"); ok { m.Date = v }
 	if v, ok := r.String("shift_id"); ok { m.ShiftId = v }
 	if v, ok := r.String("room_id"); ok { m.RoomId = v }
-	if v, ok := r.String("room_code"); ok { m.RoomCode = v }
+	if v, ok := r.String("room_name"); ok { m.RoomName = v }
 	if v, ok := r.String("category_id"); ok { m.CategoryId = v }
 	if v, ok := r.String("category_label"); ok { m.CategoryLabel = v }
 	if v, ok := r.String("occupant_id"); ok { m.OccupantId = v }
@@ -909,7 +908,6 @@ type BoardRoom struct {
 	CategoryId string
 	ArtifactKind string
 	RoomId string
-	Code string
 	Name string
 	FloorName string
 	FloorPosition int64
@@ -929,7 +927,7 @@ func (m *BoardRoom) Wire() bool { return true }
 
 func (m *BoardRoom) Schema() []model.Field { return BoardRoomModel.Fields }
 
-func (m *BoardRoom) Pointers() []any { return []any{&m.CategoryId, &m.ArtifactKind, &m.RoomId, &m.Code, &m.Name, &m.FloorName, &m.FloorPosition, &m.CategoryLabels, &m.EquipmentLabels, &m.Status, &m.CurrentOccupantLabel, &m.CurrentUntil, &m.NextStart, &m.NextOccupantLabel, &m.Today} }
+func (m *BoardRoom) Pointers() []any { return []any{&m.CategoryId, &m.ArtifactKind, &m.RoomId, &m.Name, &m.FloorName, &m.FloorPosition, &m.CategoryLabels, &m.EquipmentLabels, &m.Status, &m.CurrentOccupantLabel, &m.CurrentUntil, &m.NextStart, &m.NextOccupantLabel, &m.Today} }
 
 func (m *BoardRoom) IsNil() bool { return m == nil }
 
@@ -937,7 +935,6 @@ func (m *BoardRoom) EncodeFields(w model.FieldWriter) {
 	if m.CategoryId != "" { w.String("category_id", m.CategoryId) }
 	if m.ArtifactKind != "" { w.String("artifact_kind", m.ArtifactKind) }
 	if m.RoomId != "" { w.String("room_id", m.RoomId) }
-	if m.Code != "" { w.String("code", m.Code) }
 	if m.Name != "" { w.String("name", m.Name) }
 	if m.FloorName != "" { w.String("floor_name", m.FloorName) }
 	if m.FloorPosition != 0 { w.Int("floor_position", m.FloorPosition) }
@@ -955,7 +952,6 @@ func (m *BoardRoom) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("category_id"); ok { m.CategoryId = v }
 	if v, ok := r.String("artifact_kind"); ok { m.ArtifactKind = v }
 	if v, ok := r.String("room_id"); ok { m.RoomId = v }
-	if v, ok := r.String("code"); ok { m.Code = v }
 	if v, ok := r.String("name"); ok { m.Name = v }
 	if v, ok := r.String("floor_name"); ok { m.FloorName = v }
 	if v, ok := r.Int("floor_position"); ok { m.FloorPosition = v }
@@ -988,7 +984,6 @@ type FreeRoom struct {
 	End string
 	CategoryId string
 	RoomId string
-	Code string
 	Name string
 	FloorName string
 	EquipmentLabels string
@@ -1000,7 +995,7 @@ func (m *FreeRoom) Wire() bool { return true }
 
 func (m *FreeRoom) Schema() []model.Field { return FreeRoomModel.Fields }
 
-func (m *FreeRoom) Pointers() []any { return []any{&m.Date, &m.Start, &m.End, &m.CategoryId, &m.RoomId, &m.Code, &m.Name, &m.FloorName, &m.EquipmentLabels} }
+func (m *FreeRoom) Pointers() []any { return []any{&m.Date, &m.Start, &m.End, &m.CategoryId, &m.RoomId, &m.Name, &m.FloorName, &m.EquipmentLabels} }
 
 func (m *FreeRoom) IsNil() bool { return m == nil }
 
@@ -1010,7 +1005,6 @@ func (m *FreeRoom) EncodeFields(w model.FieldWriter) {
 	if m.End != "" { w.String("end", m.End) }
 	if m.CategoryId != "" { w.String("category_id", m.CategoryId) }
 	if m.RoomId != "" { w.String("room_id", m.RoomId) }
-	if m.Code != "" { w.String("code", m.Code) }
 	if m.Name != "" { w.String("name", m.Name) }
 	if m.FloorName != "" { w.String("floor_name", m.FloorName) }
 	if m.EquipmentLabels != "" { w.String("equipment_labels", m.EquipmentLabels) }
@@ -1022,7 +1016,6 @@ func (m *FreeRoom) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("end"); ok { m.End = v }
 	if v, ok := r.String("category_id"); ok { m.CategoryId = v }
 	if v, ok := r.String("room_id"); ok { m.RoomId = v }
-	if v, ok := r.String("code"); ok { m.Code = v }
 	if v, ok := r.String("name"); ok { m.Name = v }
 	if v, ok := r.String("floor_name"); ok { m.FloorName = v }
 	if v, ok := r.String("equipment_labels"); ok { m.EquipmentLabels = v }
@@ -1044,7 +1037,6 @@ func (m *FreeRoom) Validate(action byte) error {
 type PublicSlot struct {
 	Date string
 	CategoryId string
-	RoomCode string
 	RoomName string
 	FloorName string
 	Start string
@@ -1057,14 +1049,13 @@ func (m *PublicSlot) Wire() bool { return true }
 
 func (m *PublicSlot) Schema() []model.Field { return PublicSlotModel.Fields }
 
-func (m *PublicSlot) Pointers() []any { return []any{&m.Date, &m.CategoryId, &m.RoomCode, &m.RoomName, &m.FloorName, &m.Start, &m.End} }
+func (m *PublicSlot) Pointers() []any { return []any{&m.Date, &m.CategoryId, &m.RoomName, &m.FloorName, &m.Start, &m.End} }
 
 func (m *PublicSlot) IsNil() bool { return m == nil }
 
 func (m *PublicSlot) EncodeFields(w model.FieldWriter) {
 	if m.Date != "" { w.String("date", m.Date) }
 	if m.CategoryId != "" { w.String("category_id", m.CategoryId) }
-	if m.RoomCode != "" { w.String("room_code", m.RoomCode) }
 	if m.RoomName != "" { w.String("room_name", m.RoomName) }
 	if m.FloorName != "" { w.String("floor_name", m.FloorName) }
 	if m.Start != "" { w.String("start", m.Start) }
@@ -1074,7 +1065,6 @@ func (m *PublicSlot) EncodeFields(w model.FieldWriter) {
 func (m *PublicSlot) DecodeFields(r model.FieldReader) {
 	if v, ok := r.String("date"); ok { m.Date = v }
 	if v, ok := r.String("category_id"); ok { m.CategoryId = v }
-	if v, ok := r.String("room_code"); ok { m.RoomCode = v }
 	if v, ok := r.String("room_name"); ok { m.RoomName = v }
 	if v, ok := r.String("floor_name"); ok { m.FloorName = v }
 	if v, ok := r.String("start"); ok { m.Start = v }
@@ -1131,6 +1121,12 @@ func (m *Module) MountOperations(reg crud.Registry) {
 		},
 		Update: func(a crud.CurrentUser, tx crud.Tx, old, next model.Model, fields []string) (crud.RuleAnswer, error) {
 			return next.(*Room).Update(a, tx, old.(*Room), fields, m)
+		},
+		Delete: func(a crud.CurrentUser, tx crud.Tx, rec model.Model) (crud.RuleAnswer, error) {
+			return rec.(*Room).Delete(a, tx, m)
+		},
+		Search: func(a crud.CurrentUser, filter model.Model) ([]storage.Condition, error) {
+			return (&Room{}).Search(a, filter.(*Room), m)
 		},
 	})
 	reg.AddStoredEntity(crud.StoredEntity{

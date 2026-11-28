@@ -44,23 +44,23 @@ func Load(m *roomlayout.Module, tenantID string, opts ...LoadOptions) (Data, err
 	}
 
 	// 2. Create 5 Rooms
-	r101, err := m.SaveRoom(roomlayout.Room{TenantId: tenantID, FloorId: f1.Id, Code: "B-101", Name: "Consultorio 101", IsActive: true})
+	r101, err := m.SaveRoom(roomlayout.Room{TenantId: tenantID, FloorId: f1.Id, Name: "Consultorio 101", IsActive: true})
 	if err != nil {
 		return Data{}, err
 	}
-	r102, err := m.SaveRoom(roomlayout.Room{TenantId: tenantID, FloorId: f1.Id, Code: "B-102", Name: "Consultorio 102", IsActive: true})
+	r102, err := m.SaveRoom(roomlayout.Room{TenantId: tenantID, FloorId: f1.Id, Name: "Consultorio 102", IsActive: true})
 	if err != nil {
 		return Data{}, err
 	}
-	r103, err := m.SaveRoom(roomlayout.Room{TenantId: tenantID, FloorId: f1.Id, Code: "B-103", Name: "Consultorio 103", IsActive: true})
+	r103, err := m.SaveRoom(roomlayout.Room{TenantId: tenantID, FloorId: f1.Id, Name: "Consultorio 103", IsActive: true})
 	if err != nil {
 		return Data{}, err
 	}
-	r201, err := m.SaveRoom(roomlayout.Room{TenantId: tenantID, FloorId: f2.Id, Code: "B-201", Name: "Consultorio 201", IsActive: true})
+	r201, err := m.SaveRoom(roomlayout.Room{TenantId: tenantID, FloorId: f2.Id, Name: "Consultorio 201", IsActive: true})
 	if err != nil {
 		return Data{}, err
 	}
-	r202, err := m.SaveRoom(roomlayout.Room{TenantId: tenantID, FloorId: f2.Id, Code: "B-202", Name: "Consultorio 202", IsActive: true})
+	r202, err := m.SaveRoom(roomlayout.Room{TenantId: tenantID, FloorId: f2.Id, Name: "Consultorio 202", IsActive: true})
 	if err != nil {
 		return Data{}, err
 	}
@@ -68,12 +68,12 @@ func Load(m *roomlayout.Module, tenantID string, opts ...LoadOptions) (Data, err
 	// 3. Equipos ubicados en cada espacio (artefactos del mapa)
 	var artifacts []roomlayout.RoomArtifact
 	for _, a := range []roomlayout.RoomArtifact{
-		{RoomId: r101.Id, Kind: roomlayout.ArtifactPrinter, Code: "IMP-01", Cell: "B2"},
-		{RoomId: r101.Id, Kind: roomlayout.ArtifactECG, Code: "ECG-01", Cell: "C2"},
-		{RoomId: r102.Id, Kind: roomlayout.ArtifactPrinter, Code: "IMP-02", Cell: "B5"},
-		{RoomId: r103.Id, Kind: roomlayout.ArtifactChair, Code: "SD-01", Cell: "B8"},
-		{RoomId: r201.Id, Kind: roomlayout.ArtifactECG, Code: "ECG-02", Cell: "B2"},
-		{RoomId: r202.Id, Kind: roomlayout.ArtifactPrinter, Code: "IMP-03", Cell: "B5"},
+		{RoomId: r101.Id, Kind: roomlayout.ArtifactPrinter, Cell: "B2"},
+		{RoomId: r101.Id, Kind: roomlayout.ArtifactECG, Cell: "C2"},
+		{RoomId: r102.Id, Kind: roomlayout.ArtifactPrinter, Cell: "B5"},
+		{RoomId: r103.Id, Kind: roomlayout.ArtifactChair, Cell: "B8"},
+		{RoomId: r201.Id, Kind: roomlayout.ArtifactECG, Cell: "B2"},
+		{RoomId: r202.Id, Kind: roomlayout.ArtifactPrinter, Cell: "B5"},
 	} {
 		a.TenantId, a.Status = tenantID, roomlayout.ArtifactStatusOk
 		saved, err := m.SaveRoomArtifact(a)

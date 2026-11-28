@@ -29,6 +29,7 @@ const (
 	RoomTypeBox    = "box"
 	RoomTypeShared = "shared"
 	RoomTypeStore  = "store"
+	RoomTypeLeased = "leased" // el espacio entero lo arrienda un tercero (D17)
 )
 
 // Tipos y estados de artefacto: son del dominio (roomlayout); la pantalla los usa con los mismos nombres.
@@ -59,9 +60,8 @@ type FloorData struct {
 type RoomData struct {
 	ID       string
 	FloorID  string
-	Code     string
-	Name     string
-	RoomType string // "box", "shared", "store"
+	Name     string // único entre los espacios activos (D19)
+	RoomType string // "box", "shared", "store", "leased"
 	Cells    []string
 }
 
@@ -71,13 +71,13 @@ type ArtifactData struct {
 	RoomID          string
 	FloorID         string
 	Kind            string // "agenda", "pc", "printer", "gastro", "chair", "ecg", "monitor", "supply"
-	Code            string // e.g. "PC-01"
 	Cell            string // e.g. "B2"
 	Status          string // "ok", "warn", "crit"
 	Reason          string
 	NextMaintenance string
 	Items           string
 	DeviceID        string // equipo de red de device_manager (solo PC e impresora); vacío si no está vinculado
+	Leased          bool   // equipo de un tercero que presta servicio en el espacio (D18)
 }
 
 // DeviceData es un equipo de red que se puede elegir para un PC del mapa.

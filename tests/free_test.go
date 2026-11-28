@@ -14,14 +14,12 @@ func TestFindFreeRooms(t *testing.T) {
 	r1, _ := env.mod.SaveRoom(roomlayout.Room{
 		TenantId: "tenantA",
 		FloorId:  f.Id,
-		Code:     "R101",
 		Name:     "Room 101",
 		IsActive: true,
 	})
 	r2, _ := env.mod.SaveRoom(roomlayout.Room{
 		TenantId: "tenantA",
 		FloorId:  f.Id,
-		Code:     "R102",
 		Name:     "Room 102",
 		IsActive: true,
 	})

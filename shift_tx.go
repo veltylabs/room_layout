@@ -53,6 +53,13 @@ func copyShiftFields(dst, src *RoomShift, fields []string) error {
 //
 // Ejemplo: err := m.checkShift(tx, "tenant-1", &shift)
 func (m *Module) checkShift(tx crud.Tx, tenantID string, s *RoomShift) error {
+	return m.checkShiftRules(tx, tenantID, s, true)
+}
+
+// checkShiftRules son las reglas de checkShift; con rejectRoomOverlap en false un turno puede pisarse con otro de la
+// misma sala (solo ImportShift, D15: ese choque se ve en rojo en las alertas). El solape del mismo ocupante se rechaza
+// siempre: una persona no está en dos lugares a la vez.
+func (m *Module) checkShiftRules(tx crud.Tx, tenantID string, s *RoomShift, rejectRoomOverlap bool) error {
 	var room Room
 	if err := tx.ReadOne(&room, s.RoomId); err != nil || !room.IsActive {
 		return ErrNotFound
@@ -105,7 +112,7 @@ func (m *Module) checkShift(tx crud.Tx, tenantID string, s *RoomShift) error {
 		}
 	}
 	s.IsActive = true
-	return m.checkOverlap(tx, *s)
+	return m.checkOverlap(tx, *s, rejectRoomOverlap)
 }
 
 // ensureRoomHasCategory habilita la categoría en la sala si todavía no la tenía, dentro de la misma transacción (D8).
@@ -140,9 +147,9 @@ func (m *Module) checkOpen(date time.Unix, start, end int64) error {
 }
 
 // checkOverlap rechaza un turno que se pisa con otro activo de la misma sala (ErrRoomOverlap) o del mismo ocupante
-// (ErrOccupantOverlap). Un turno semanal choca con los de su día y con los de fecha futura de ese día de la semana; uno
+// (ErrOccupantOverlap); con rejectRoom en false el de la misma sala se acepta (D15). Un turno semanal choca con los de su día y con los de fecha futura de ese día de la semana; uno
 // con fecha choca con los semanales de ese día (salvo la ocurrencia cancelada) y con los de su fecha.
-func (m *Module) checkOverlap(tx crud.Tx, cand RoomShift) error {
+func (m *Module) checkOverlap(tx crud.Tx, cand RoomShift, rejectRoom bool) error {
 	todayDate, _ := m.localNow()
 	rows, err := allRows(tx, func() model.Model { return &RoomShift{} }, storage.Eq(RoomShift_.IsActive, true))
 	if err != nil {
@@ -177,7 +184,7 @@ func (m *Module) checkOverlap(tx crud.Tx, cand RoomShift) error {
 			}
 		}
 		if dateOverlap {
-			if e.RoomId == cand.RoomId {
+			if e.RoomId == cand.RoomId && rejectRoom {
 				return ErrRoomOverlap
 			}
 			if cand.OccupantId != "" && e.OccupantId == cand.OccupantId {
@@ -233,7 +240,7 @@ func (m *Module) createMovedShift(tx crud.Tx, s RoomShift, date time.Unix, targe
 		OccupantLabel: s.OccupantLabel, DayOfWeek: s.DayOfWeek, SpecificDate: date, StartMin: s.StartMin, EndMin: s.EndMin,
 		IsActive: true, UpdatedAt: m.now(),
 	}
-	if err := m.checkOverlap(tx, moved); err != nil {
+	if err := m.checkOverlap(tx, moved, true); err != nil {
 		return RoomShift{}, err
 	}
 	if err := tx.Create(&moved); err != nil {

@@ -14,7 +14,6 @@ func TestTenantIsolation(t *testing.T) {
 	rA, _ := env.mod.SaveRoom(roomlayout.Room{
 		TenantId: "tenantA",
 		FloorId:  fA.Id,
-		Code:     "RA",
 		Name:     "Room A",
 		IsActive: true,
 	})

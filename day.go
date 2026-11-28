@@ -187,7 +187,7 @@ func (m *Module) ListRoomDay(tenantID, roomID string, date time.Unix) ([]DayShif
 		res = append(res, DayShift{
 			ShiftId:       s.Id,
 			RoomId:        s.RoomId,
-			RoomCode:      r.Code,
+			RoomName:      r.Name,
 			CategoryId:    s.CategoryId,
 			CategoryLabel: cLabel,
 			OccupantId:    s.OccupantId,
@@ -209,18 +209,17 @@ type roomAux struct {
 	catIDSlice []string
 }
 
-// roomArtifacts responde las etiquetas (códigos) de los artefactos del espacio y sus tipos, para el tablero.
+// roomArtifacts responde los tipos de los artefactos del espacio, juntos como etiqueta para el tablero y como lista
+// para filtrar (un artefacto no tiene código: se nombra por su tipo, D20).
 func (m *Module) roomArtifacts(tenantID, roomID string) (labels string, kinds []string, err error) {
 	arts, err := m.ListRoomArtifacts(tenantID, roomID)
 	if err != nil {
 		return "", nil, err
 	}
-	var codes []string
 	for _, a := range arts {
-		codes = append(codes, a.Code)
 		kinds = append(kinds, a.Kind)
 	}
-	return fmt.JoinSlice(codes, ", "), kinds, nil
+	return fmt.JoinSlice(kinds, ", "), kinds, nil
 }
 
 // ListBoard es el tablero de espacios, opcionalmente solo los de una categoría o los que tienen un tipo de artefacto.
@@ -288,7 +287,7 @@ func (m *Module) ListBoard(tenantID, categoryID, artifactKind string) ([]BoardRo
 		for j := i + 1; j < len(auxList); j++ {
 			if auxList[i].floorPos > auxList[j].floorPos ||
 				(auxList[i].floorPos == auxList[j].floorPos && auxList[i].floorName > auxList[j].floorName) ||
-				(auxList[i].floorPos == auxList[j].floorPos && auxList[i].floorName == auxList[j].floorName && auxList[i].room.Code > auxList[j].room.Code) {
+				(auxList[i].floorPos == auxList[j].floorPos && auxList[i].floorName == auxList[j].floorName && auxList[i].room.Name > auxList[j].room.Name) {
 				auxList[i], auxList[j] = auxList[j], auxList[i]
 			}
 		}
@@ -314,7 +313,6 @@ func (m *Module) ListBoard(tenantID, categoryID, artifactKind string) ([]BoardRo
 	for _, aux := range auxList {
 		br := BoardRoom{
 			RoomId:          aux.room.Id,
-			Code:            aux.room.Code,
 			Name:            aux.room.Name,
 			FloorName:       aux.floorName,
 			FloorPosition:   aux.floorPos,
@@ -437,7 +435,7 @@ func (m *Module) FindFreeRooms(tenantID string, date time.Unix, startMin, endMin
 		for j := i + 1; j < len(auxList); j++ {
 			if auxList[i].floorPos > auxList[j].floorPos ||
 				(auxList[i].floorPos == auxList[j].floorPos && auxList[i].floorName > auxList[j].floorName) ||
-				(auxList[i].floorPos == auxList[j].floorPos && auxList[i].floorName == auxList[j].floorName && auxList[i].room.Code > auxList[j].room.Code) {
+				(auxList[i].floorPos == auxList[j].floorPos && auxList[i].floorName == auxList[j].floorName && auxList[i].room.Name > auxList[j].room.Name) {
 				auxList[i], auxList[j] = auxList[j], auxList[i]
 			}
 		}
@@ -457,7 +455,6 @@ func (m *Module) FindFreeRooms(tenantID string, date time.Unix, startMin, endMin
 		if !overlaps {
 			res = append(res, FreeRoom{
 				RoomId:          aux.room.Id,
-				Code:            aux.room.Code,
 				Name:            aux.room.Name,
 				FloorName:       aux.floorName,
 				EquipmentLabels: aux.eqLabels,
@@ -537,7 +534,6 @@ func (m *Module) ListPublicAvailability(date time.Unix, categoryID string) ([]Pu
 				}
 				if gapEnd-gapStart >= MinPublicSlotMinutes {
 					res = append(res, PublicSlot{
-						RoomCode:  r.Code,
 						RoomName:  r.Name,
 						FloorName: f.Name,
 						Start:     formatHour(gapStart),
@@ -554,7 +550,6 @@ func (m *Module) ListPublicAvailability(date time.Unix, categoryID string) ([]Pu
 			gapEnd := bounds.CloseMin
 			if gapEnd-gapStart >= MinPublicSlotMinutes {
 				res = append(res, PublicSlot{
-					RoomCode:  r.Code,
 					RoomName:  r.Name,
 					FloorName: f.Name,
 					Start:     formatHour(gapStart),
