@@ -43,11 +43,9 @@ type Stage3Artefactos struct {
 func (s *Stage3Artefactos) Render() *dom.Element {
 	root := s.Root
 
-	header := root.header(2)
+	header := root.header(StageEquipment)
 
 	help := stageHelp("Place the equipment in each space. Touch a piece of equipment to select it, change its status or remove it.")
-
-	columns := html.Div().Class(clsColumns)
 
 	// Left: Content (Floor Slider)
 	content := html.Div().Class(clsContent)
@@ -57,15 +55,14 @@ func (s *Stage3Artefactos) Render() *dom.Element {
 
 	content.Child(slider)
 
-	// Right: Aside (Selected Inspector & Catalog): su propia región, que Refresh vuelve a armar al tocar un equipo.
+	return html.Div().Class(clsStage).
+		Child(header, help, content)
+}
+
+// RenderAside devuelve el inspector de equipos y catálogo para la tarjeta secundaria de platformd (D27).
+func (s *Stage3Artefactos) RenderAside() *dom.Element {
 	s.asideNodes = dom.NewNodes(s.asideContent()...)
-	aside := html.Aside().Class(clsAside).BindChildren(s.asideNodes)
-	columns.Child(content, aside)
-
-	layout := html.Div().Class(clsStage).
-		Child(header, help, columns)
-
-	return layout
+	return html.Aside().Class(clsAside).BindChildren(s.asideNodes)
 }
 
 func (s *Stage3Artefactos) RebuildFloors() {

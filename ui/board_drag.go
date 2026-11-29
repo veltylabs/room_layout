@@ -60,6 +60,17 @@ func (d *boardDrag) inMarquee(coords []string) bool {
 	return false
 }
 
+// forEachMarquee recorre todas las celdas dentro del rectángulo actual del marco (inclusive).
+func (d *boardDrag) forEachMarquee(visit func(row, col int)) {
+	r0, r1 := min(d.mqR0, d.mqR1), max(d.mqR0, d.mqR1)
+	c0, c1 := min(d.mqC0, d.mqC1), max(d.mqC0, d.mqC1)
+	for r := r0; r <= r1; r++ {
+		for c := c0; c <= c1; c++ {
+			visit(r, c)
+		}
+	}
+}
+
 func (d *boardDrag) marqueeElement() *dom.Element {
 	if !d.marqueeOn {
 		return nil

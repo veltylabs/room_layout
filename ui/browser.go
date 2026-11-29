@@ -14,13 +14,14 @@ const (
 	labelOccupancy lang.Text = "Occupancy"
 )
 
-// OccupancyID es la identidad de la única pantalla de este módulo, para que la app la ponga en su menú. Pisos,
-// espacios y equipamiento no tienen pantalla propia: se crean, nombran y ubican en el mismo mapa («Configurar mapa»).
+// OccupancyID es la identidad de la única pantalla de este módulo en el menú de la app.
+// Configurar mapa vive dentro del mismo módulo (acceso desde el FooterButton estándar) para que el usuario nunca tenga
+// que salir de su dominio al menú de navegación.
 //
 // Ejemplo: Screens: []string{roomsui.OccupancyID}
 const OccupancyID = ID + ".occupancy"
 
-// iconMap es el ícono de la pantalla (geometría en svg.go).
+// iconMap es el ícono de la pantalla de ocupación (geometría en svg.go).
 const iconMap = ID + "_map"
 
 // OccupantForm es el alta de un ocupante desde el mapa («+ Agregar profesional»). Este módulo no conoce al personal;
@@ -36,18 +37,24 @@ type Steps struct {
 	NewOccupant OccupantForm
 }
 
-// Screens declara las pantallas que este módulo ofrece al menú de la app.
+// Screens declara la única pantalla «Ocupación» del módulo; el modo «Configurar mapa» se abre dentro del mismo módulo
+// desde su FooterButton estándar.
 //
 // Ejemplo: roomsui.Screens(d, roomsui.Steps{NewOccupant: staffui.NewProfessionalForm(d)})
 func Screens(d view.BrowserDeps, steps Steps) []view.Screen {
 	occupancy := NewMap(d.Caller)
 	occupancy.newOccupant = steps.NewOccupant
+	focus := view.NewCardFocus()
+	focus.ShowPrimary()
+	occupancy.focus = focus
 	return []view.Screen{{
-		ID:         OccupancyID,
-		Label:      labelOccupancy,
-		Icon:       iconMap,
-		Help:       descOccupancy,
-		Permission: model.ResourceOf(&roomlayout.FloorModel),
-		Main:       occupancy,
+		ID:            OccupancyID,
+		Label:         labelOccupancy,
+		Icon:          iconMap,
+		Help:          descOccupancy,
+		Permission:    model.ResourceOf(&roomlayout.FloorModel),
+		PrimaryCard:   occupancy,
+		SecondaryCard: occupancy.SecondaryCard(),
+		Focus:         focus,
 	}}
 }

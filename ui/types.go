@@ -6,14 +6,10 @@ import (
 )
 
 const (
-	NameStagePlanta     = widget.Name("stage-planta")
 	NameStageEspacios   = widget.Name("stage-espacios")
 	NameStageArtefactos = widget.Name("stage-artefactos")
 	NameStageOperacion  = widget.Name("stage-operacion")
 )
-
-func (s *Stage1Planta) WidgetName() widget.Name { return NameStagePlanta }
-func (s *Stage1Planta) WidgetKind() widget.Kind { return widget.Tabs }
 
 func (s *Stage2Espacios) WidgetName() widget.Name { return NameStageEspacios }
 func (s *Stage2Espacios) WidgetKind() widget.Kind { return widget.Tabs }

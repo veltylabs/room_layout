@@ -16,8 +16,7 @@ func TestStages_RenderTwice(t *testing.T) {
 		name  string
 		stage interface{ Render() *dom.Element }
 	}{
-		{"planta", &ui.Stage1Planta{Root: m}},
-		{"espacios", &ui.Stage2Espacios{Root: m}},
+		{"planta_espacios", &ui.Stage2Espacios{Root: m}},
 		{"artefactos", &ui.Stage3Artefactos{Root: m}},
 		{"operacion", &ui.Stage4Operacion{Root: m}},
 	}

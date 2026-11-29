@@ -75,15 +75,19 @@ func (m *Module) checkShiftRules(tx crud.Tx, tenantID string, s *RoomShift, reje
 		s.DayOfWeek = int64(time.WeekdayUTC(s.SpecificDate))
 	}
 
-	catOpts, err := m.deps.Categories.CategoryOptions(tenantID)
-	if err != nil {
-		return err
-	}
-	if !categoryIn(catOpts, s.CategoryId) {
-		return ErrUnknownCategory
-	}
-	if err := m.ensureRoomHasCategory(tx, tenantID, s.RoomId, s.CategoryId); err != nil {
-		return err
+	// Especialidad obligatoria en espacios clínicos; opcional en apoyo/compartido/arrendado (D31).
+	needsCategory := room.RoomType == "" || room.RoomType == "box"
+	if s.CategoryId != "" || needsCategory {
+		catOpts, err := m.deps.Categories.CategoryOptions(tenantID)
+		if err != nil {
+			return err
+		}
+		if !categoryIn(catOpts, s.CategoryId) {
+			return ErrUnknownCategory
+		}
+		if err := m.ensureRoomHasCategory(tx, tenantID, s.RoomId, s.CategoryId); err != nil {
+			return err
+		}
 	}
 
 	if s.OccupantId != "" {
@@ -118,6 +122,9 @@ func (m *Module) checkShiftRules(tx crud.Tx, tenantID string, s *RoomShift, reje
 // ensureRoomHasCategory habilita la categoría en la sala si todavía no la tenía, dentro de la misma transacción (D8).
 // Así asignar un profesional con una especialidad del catálogo desde el mapa no requiere un paso previo aparte.
 func (m *Module) ensureRoomHasCategory(tx crud.Tx, tenantID, roomId, categoryId string) error {
+	if categoryId == "" {
+		return nil
+	}
 	_, found, err := firstRow(tx, func() model.Model { return &RoomCategory{} },
 		storage.Eq(RoomCategory_.RoomId, roomId), storage.Eq(RoomCategory_.CategoryId, categoryId))
 	if err != nil {

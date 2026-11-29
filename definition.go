@@ -169,7 +169,7 @@ var RoomShiftModel = model.Definition{
 		{Name: "id", Type: model.Text(), DB: &model.FieldDB{PK: true}, OmitEmpty: true, ServerOnly: true},
 		{Name: "tenant_id", Type: model.Text(), NotNull: true, ServerOnly: true},
 		{Name: "room_id", Type: model.Text(), Ref: &RoomModel, DB: &model.FieldDB{RefColumn: "id"}, NotNull: true},
-		{Name: "category_id", Type: model.Text(), NotNull: true},
+		{Name: "category_id", Type: model.Text(), OmitEmpty: true}, // obligatorio solo en espacios clínicos (D31)
 		{Name: "occupant_id", Type: model.Text(), OmitEmpty: true},
 		{Name: "occupant_label", Type: model.Text(), OmitEmpty: true, Item: model.ItemLabel}, // lo completa la regla con el nombre del ocupante; sin ocupante lo envía quien llama
 		{Name: "day_of_week", Type: model.Int(), OmitEmpty: true},     // turno semanal: 0 = domingo … 6 = sábado; en uno con fecha lo calcula la regla
@@ -201,7 +201,7 @@ var RoomShiftFormModel = model.Definition{
 	Fields: model.Fields{
 		{Name: "id", Type: input.Text(), OmitEmpty: true},
 		{Name: "room_id", Type: input.Select(), NotNull: true, Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'-', '_'}}},
-		{Name: "category_id", Type: input.Select(), NotNull: true, Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'-', '_'}}},
+		{Name: "category_id", Type: input.Select(), OmitEmpty: true, Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'-', '_'}}},
 		{Name: "occupant_id", Type: input.Select(), OmitEmpty: true, Permitted: model.Permitted{Letters: true, Numbers: true, Extra: []rune{'-', '_'}}},
 		{Name: "occupant_label", Type: input.Text(), OmitEmpty: true, Permitted: model.Permitted{Maximum: 120}},
 		{Name: "day_of_week", Type: input.Select(), OmitEmpty: true},

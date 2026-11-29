@@ -1,14 +1,14 @@
 # Arquitectura del módulo `room_layout`
 
-Módulo genérico para la distribución arquitectónica y ocupación de espacios de atención (pisos, salas, equipamiento, turnos y disponibilidad) construido sobre el framework declarativo `crud`.
+Módulo genérico para la distribución arquitectónica y ocupación de espacios de atención (pisos, espacios, equipamiento en plano, turnos y disponibilidad) construido sobre el framework declarativo `crud`.
 
 ---
 
 ## 1. Visión general en un minuto
 
-`room_layout` administra la infraestructura física de un establecimiento (clínica, centro médico, hotel, espacio compartido) y cómo se ocupa en el tiempo. Organiza el edificio en niveles o pisos (`room_floor`), ubica en ellos salas de atención (`room_space`) y artefactos en el plano (`room_artifact`), y gestiona el catálogo de equipamiento (`room_equipment`) y su asignación a salas (`room_space_equipment`).
+`room_layout` es la configuración única del recinto: administra la infraestructura física (pisos `room_floor`, espacios `room_space` y artefactos ubicados en el plano `room_artifact`) y la asignación semanal o puntual de personas a cada espacio (`room_shift`). De esa única asignación salen la agenda de ocupación y los equipos de red habilitados para el ocupante (`UsesDevice`).
 
-La ocupación se modela mediante turnos (`room_shift`), ya sean semanales recurrentes o de fecha específica, vinculados a categorías de atención provistas por la aplicación (`room_category`) y ocupantes profesionales. Las excepciones puntuales (feriados, reasignaciones) se registran como cancelaciones de ocurrencia (`room_shift_cancellation`). Sobre este núcleo se construyen proyecciones de disponibilidad inmediata (`board_room`), búsqueda de salas libres (`free_room`), agenda diaria (`day_shift`) y disponibilidad pública (`public_slot`).
+Los espacios se clasifican por tipo (`room_type`: `Clínico`, `Compartido`, `Apoyo`, `Arrendado`) y ciclo de vida (`is_active`: activo o desactivado por remodelación). Los turnos de espacios clínicos se vinculan a una especialidad (`room_category`); en espacios de `Apoyo` o `Compartido` la especialidad es opcional. Las excepciones puntuales se registran como cancelaciones de ocurrencia (`room_shift_cancellation`). Sobre este núcleo se construyen las proyecciones de tablero (`board_room`), salas libres (`free_room`), agenda diaria (`day_shift`), disponibilidad pública (`public_slot`), bloques del día (`day_block_option`) y opciones de equipos (`device_option`).
 
 ---
 
@@ -16,63 +16,52 @@ La ocupación se modela mediante turnos (`room_shift`), ya sean semanales recurr
 
 | Archivo / Carpeta | Rol en el módulo |
 |---|---|
-| `definition.go` | Declaración central de entidades, modelos de lectura, permisos (`Allow`), reglas (`Rules`) y constantes de error. |
-| `definition_gen.go` | Código generado por `definitionc` (estructuras, códecs, helpers de consulta y enrutador `crud`). |
-| `checks.go` | Funciones de validación compartidas entre reglas `crud` y métodos de dominio (existencia de sala, unicidad de código, categorías válidas). |
-| `shift_tx.go` | Lógica transaccional de turnos: verificación de franjas horarias, apertura del recinto, solapamientos y traslados. |
-| `store.go` | Métodos `Store*()` para exponer repositorios al framework y constructor multi-inquilino `storeFor`. |
-| `rows.go` | Ayudantes tipados de lectura de una o múltiples filas (`firstRow`, `allRows`, `keyOf`, `notFound`). |
-| `order.go` | Ordenamiento determinista en memoria para pisos, salas y equipamiento sin dependencias de stdlib `sort`. |
-| `floor.go` | Métodos de Go para administración de pisos (`SaveFloor`, `ListFloors`, `DeleteFloor`). |
-| `room.go` | Métodos de Go para administración de salas (`SaveRoom`, `GetRoom`, `ListRooms`, `DeactivateRoom`). |
-| `equipment.go` | Métodos de Go para equipamiento y artefactos (`SaveEquipment`, `SetRoomEquipment`, `SaveRoomArtifact`, etc.). |
-| `category.go` | Métodos de Go para vinculación sala-categoría (`ListRoomCategories`, `SetRoomCategories`). |
-| `shift.go` | Métodos de Go para turnos y traslados (`SaveShift`, `ListRoomShifts`, `DeleteShift`, `CancelShiftOccurrence`, `MoveShiftOccurrence`). |
-| `day.go` | Lógica de consulta de ocupación diaria, tablero de estado y salas libres (`shiftsOn`, `FindFreeRooms`, etc.). |
-| `view.go` | Presentadores de lista para la interfaz (`NewFloorView`, `NewRoomView`, `NewEquipmentView`, `NewShiftView`) y adaptador `roomShiftLister`. |
-| `ui/` | Componentes visuales en el navegador: plano interactivo del recinto, mazo de pestañas y formularios. |
-| `seed/` | Cargador de datos iniciales y punto de entrada para desarrollo interactivo (`seed/demo.go`). |
-| `migrate/` | DDL y creación de tablas en la base de datos relacional. |
+| `definition.go` | Declaración central de entidades, proyecciones de lectura, permisos (`Allow`), reglas (`Rules`), topics de eventos y errores de dominio. |
+| `definition_gen.go` | Código generado por `definitionc` (estructuras, códecs, helpers de consulta y registro `crud`). |
+| `interfaces.go` | Contratos estrechos que la app inyecta en `Deps`: `CategoryReader`, `OccupantReader`, `HoursReader`, `DeviceReader`, `OccupantAreaReader`, `OccupantByUserReader`. |
+| `module.go` | `Deps`, `Module`, `New` y publicación de eventos. |
+| `checks.go` | Validaciones compartidas entre reglas `crud` y métodos Go (existencia de piso/sala, unicidad de nombre activo, sala sin uso antes de borrar, categorías válidas). |
+| `floor.go`, `room.go`, `artifact.go`, `category.go` | Métodos de dominio para pisos, espacios (`SaveRoom`, `DeleteRoom`, `DeactivateRoom`), artefactos (`SaveRoomArtifact`, `UsesDevice`) y categorías. |
+| `shift.go`, `shift_tx.go`, `conflict.go`, `block.go` | Turnos (`SaveShift`, `ImportShift`, traslados), validación transaccional (incluyendo habilitación automática de categoría en la misma tx), detección de solapes en lectura (`ShiftConflicts`) y bloques horarios desde `HoursReader`. |
+| `own.go` | Resolución de ocupante por usuario (`OccupantByUserReader`) para autogestión (`SeesOwnRecords`). |
+| `day.go`, `rows.go`, `order.go`, `store.go`, `cells.go` | Proyecciones diarias, helpers de lectura, orden determinista, `storeFor` multi-inquilino y geometría de celdas (`Rects`). |
+| `rule_*.go` | Hooks declarativos de `crud` por entidad y operación. |
+| `view.go` | Presentadores de lista para la interfaz (`NewFloorView`, `NewRoomView`, `NewShiftView`). |
+| `ui/` | Pantalla «Ocupación» (abre en Operación; «Configurar mapa» en 3 pasos: `Planta y espacios`, `Equipamiento`, `Ocupación`), tablero CSS puro sin celdas DOM (1 listener por piso + arrastre rectangular), y asignación semanal con `webtyp/components/weekgrid`. |
+| `seed/` | Semilla inicial y demo ejecutable (`seed/demo.go`). |
+| `migrate/` | DDL y orden de creación de tablas. |
+| `stories/` | Historias de usuario de punta a punta (`H-ROOM-01..05`). |
 
 ---
 
 ## 3. Flujos paso a paso
 
-### 3.1 Crear una sala (`room_space.create`)
-1. El cliente envía `&crud.CreateArgs{Records: []model.Model{&Room{FloorId, Code, Name}}}`.
-2. La regla `Room.Create` verifica mediante `checkFloorFree` que el piso exista en el tenant.
-3. Se verifica con `checkCodeFree` que el código de sala no esté repetido en el tenant.
-4. Si las validaciones pasan, `crud` persiste la fila generando el identificador y estampa `updated_at`.
-5. Se publica el evento de cambio correspondiente.
+### 3.1 Planta y espacios (`room_floor`, `room_space`)
+1. La etapa «Planta y espacios» alterna entre `Espacios` y `Planta` con un selector segmentado (abre en `Planta` automáticamente si no hay celdas útiles). Al editar la planta, la capa de espacios se atenúa con `widget.Receded` y las celdas ocupadas por espacios activos quedan protegidas contra borrado.
+2. En ambos modos el arrastre dibuja una vista previa rectangular única para marcar/quitar celdas de golpe.
+3. Un espacio se identifica por su `id` y se muestra por su `name` (único entre espacios activos del tenant, sin código aparte).
+4. **Borrar vs. desactivar:** `DeleteRoom` elimina el espacio si no tiene turnos ni artefactos. Si está en uso responde `ErrRoomInUse` y la interfaz ofrece `DeactivateRoom` (remodelación), que conserva su historia y su `room_type` original y lo mueve al panel «Espacios desactivados» para reactivarlo luego.
 
-### 3.2 Vincular una categoría a una sala (`room_category.create`)
-1. El cliente solicita asociar una sala con una categoría mediante clave compuesta `(RoomId, CategoryId)`.
-2. La regla `RoomCategory.Create` valida que la sala exista y que `CategoryId` sea una de las entregadas por `Deps.Categories`.
-3. Ver detalles de ramificaciones y rechazos en [docs/diagrams/ROOM_CATEGORY.md](diagrams/ROOM_CATEGORY.md).
-4. La eliminación (`room_category.delete`) comprueba previamente que la sala no tenga turnos activos que dependan de esa categoría.
+### 3.2 Artefactos y PC habilitado (`room_artifact`, `UsesDevice`)
+1. Todo lo ubicado en un espacio (PC, impresora, camilla, agenda, etc.) se modela en `RoomArtifact` con `kind`, `cell`, `status`, `leased` (propio vs. arrendado) y `device_id` (id blando hacia `device_manager` para equipos con red). No tiene código propio: se muestra por tipo y espacio («PC · Dental 1»).
+2. Cuando otro módulo (`staff_manager`) consulta si un profesional puede entrar desde un PC, la app delega a `UsesDevice(tenantID, occupantID, deviceID)`: busca el turno activo del ocupante y verifica si el box tiene un artefacto con ese `device_id`.
 
-### 3.3 Leer el tablero de salas (`board_room.read`)
-1. La consulta solicita la proyección `board_room` para la fecha actual.
-2. El lector recopila las salas activas, sus pisos y categorías habilitadas.
-3. Para cada sala, evalúa los turnos del día calculando si la sala se encuentra libre, ocupada y quién es el siguiente profesional programado.
+### 3.3 Guardar e importar turnos (`room_shift`, `weekgrid`)
+1. En pantalla («Ocupación»), asignar o mover un turno se hace arrastrando en la grilla semanal `weekgrid` del detalle de sala.
+2. `SaveShift` valida rango `[StartMin, EndMin)`, apertura del recinto (`HoursReader` si es fechado) y ausencia de solape en sala y ocupante (`ErrRoomOverlap`, `ErrOccupantOverlap`). En espacios clínicos exige `CategoryId` y habilita la categoría en la sala dentro de la misma transacción si aún no lo estaba; en `Apoyo`/`Compartido` `CategoryId` es opcional.
+3. `ImportShift` omite la comprobación de solape para migrar datos históricos sin perder turnos; las alertas (`ShiftConflicts`) calculan y resaltan los solapes en rojo al leer para resolverlos manualmente en el tablero.
+4. Ver flujo completo en [docs/diagrams/SHIFT_RULES.md](diagrams/SHIFT_RULES.md) y vínculo de categorías en [docs/diagrams/ROOM_CATEGORY.md](diagrams/ROOM_CATEGORY.md).
 
-### 3.4 Guardar un turno (`room_shift.create` / `room_shift.update`)
-1. La regla `RoomShift.Create` o `Update` valida la franja `[StartMin, EndMin)` dentro de 00:00 y 24:00.
-2. Si el turno es fechado (`SpecificDate`), comprueba con `Deps.Hours` que se ajuste al horario de apertura.
-3. Comprueba que la sala tenga asignada la categoría del turno.
-4. Valida ausencia de solapamiento horario en la sala y para el profesional ocupante.
-5. Ver flujo completo en [docs/diagrams/SHIFT_RULES.md](diagrams/SHIFT_RULES.md).
-
-### 3.5 Mover una ocurrencia de turno
-1. Si el turno es semanal: se registra una cancelación (`RoomShiftCancellation`) con el campo `moved_to_room_id`.
-2. En la misma transacción atómica, se crea un turno fechado (`SpecificDate`) en la sala de destino.
-3. Si el turno ya era fechado: se actualiza directamente su `RoomId` tras revalidar categoría y solapamiento en el destino.
+### 3.4 Operación y visibilidad en el plano
+1. La pantalla «Ocupación» abre directamente en Operación mostrando todos los pisos ajustados al ancho (dos lado a lado en escritorio, uno en teléfono) con barra superior limpia (`Ocupación: N% · M bloques libres`, filtro `selectsearch` de profesionales por nombre y área, y `⚙ Configurar mapa`), columna derecha dedicada a `Alertas` (con detalle de sala arriba al seleccionar y ayuda bajo demanda `(i)`).
+2. La semana mini y el `% de ocupación` se muestran solo en espacios con agenda clínica (`Clínico`, y `Arrendado` con artefacto `Agenda`).
 
 ---
 
 ## 4. Contratos y límites de seguridad
 
-1. **Aislamiento multi-inquilino estricto**: Cada mutación o lectura opera a través de `storeFor(tenantID)`. Un tenant vacío es rechazado (`ErrTenantRequired`), impidiendo lecturas globales o filtraciones entre organizaciones.
-2. **Claves compuestas nativas**: Tablas de asociación como `room_space_equipment` y `room_category` emplean clave primaria compuesta `(room_id, equipment_id)` o `(room_id, category_id)`. Las peticiones de creación con clave existente son tratadas de forma idempotente por `crud`.
-3. **Paridad de validaciones (`checks.go`)**: Los métodos directos de Go y las operaciones sobre el cable invocan las mismas funciones puras de verificación, evitando discrepancias entre la API interna y la externa.
-4. **Atomicidad en reubicaciones**: El traslado de ocurrencias combina la cancelación y la inserción del nuevo turno en una sola transacción (`tx.Atomic`). Si la sala de destino no soporta la categoría o presenta solapamiento, la operación se cancela en su totalidad sin efectos secundarios.
+1. **Aislamiento multi-inquilino estricto**: Toda operación pasa por `storeFor(tenantID)`; un tenant vacío se rechaza con `ErrTenantRequired`.
+2. **Autogestión por rol (`SeesOwnRecords`)**: Con permiso de registros propios (`practitioner`), las consultas de salas y turnos filtran por el `occupantID` resuelto vía `OccupantByUserReader`; crear, mover o borrar turnos de otro ocupante responde `ErrNotOwnShift`.
+3. **Sin acoplamiento entre módulos**: `room_layout` nunca importa `staff_manager`, `device_manager`, `service_catalog` ni `business_calendar`; la app inyecta los lectores de `interfaces.go` y guarda referencias por id blando.
+4. **Paridad de validaciones (`checks.go`)**: Los métodos Go y las reglas `crud` ejecutan las mismas validaciones puras.
+5. **Atomicidad en traslados y habilitaciones**: Mover ocurrencias y habilitar automáticamente una categoría al guardar un turno ocurren dentro de una única transacción (`store.Atomic`).

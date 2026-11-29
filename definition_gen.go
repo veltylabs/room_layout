@@ -437,7 +437,7 @@ func (m *RoomShift) EncodeFields(w model.FieldWriter) {
 	if m.Id != "" { w.String("id", m.Id) }
 	w.String("tenant_id", m.TenantId)
 	w.String("room_id", m.RoomId)
-	w.String("category_id", m.CategoryId)
+	if m.CategoryId != "" { w.String("category_id", m.CategoryId) }
 	if m.OccupantId != "" { w.String("occupant_id", m.OccupantId) }
 	if m.OccupantLabel != "" { w.String("occupant_label", m.OccupantLabel) }
 	if m.DayOfWeek != 0 { w.Int("day_of_week", m.DayOfWeek) }
@@ -638,7 +638,7 @@ func (m *RoomShiftForm) IsNil() bool { return m == nil }
 func (m *RoomShiftForm) EncodeFields(w model.FieldWriter) {
 	if m.Id != "" { w.String("id", m.Id) }
 	w.String("room_id", m.RoomId)
-	w.String("category_id", m.CategoryId)
+	if m.CategoryId != "" { w.String("category_id", m.CategoryId) }
 	if m.OccupantId != "" { w.String("occupant_id", m.OccupantId) }
 	if m.OccupantLabel != "" { w.String("occupant_label", m.OccupantLabel) }
 	if m.DayOfWeek != "" { w.String("day_of_week", m.DayOfWeek) }

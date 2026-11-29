@@ -215,11 +215,32 @@ func roomPlace(cells []string) (string, bool) {
 	return fmt.Sprintf("grid-row: %d / span %d; grid-column: %d / span %d; ", b.Row, b.H, b.Col, b.W), true
 }
 
-// minRoomWidth devuelve el ancho (en columnas) del espacio más angosto del mapa (mínimo 2), para que la semana mini
-// tenga el mismo tamaño uniforme en todos los boxes tomando como referencia el más pequeño.
+// roomHasAgenda responde si el espacio tiene agenda clínica (muestra semana mini y cuenta en % de ocupación):
+// los boxes clínicos siempre; un espacio arrendado solo si tiene el artefacto Agenda; compartidos y apoyo nunca (D30).
+func (r *RootView) roomHasAgenda(rm *RoomData) bool {
+	switch rm.RoomType {
+	case RoomTypeBox, "":
+		return true
+	case RoomTypeLeased:
+		for i := range r.Artifacts {
+			if r.Artifacts[i].RoomID == rm.ID && r.Artifacts[i].Kind == ArtifactAgenda {
+				return true
+			}
+		}
+		return false
+	default:
+		return false
+	}
+}
+
+// minRoomWidth devuelve el ancho (en columnas) del espacio con agenda más angosto del mapa (mínimo 2), para que la
+// semana mini tenga el mismo tamaño uniforme en todos los boxes clínicos sin que espacios de apoyo como «Caja» la encojan (D30).
 func (r *RootView) minRoomWidth() int {
 	minW := 0
 	for i := range r.Rooms {
+		if !r.roomHasAgenda(&r.Rooms[i]) {
+			continue
+		}
 		if rc, ok := bestRoomRect(parseCells(r.Rooms[i].Cells)); ok {
 			if minW == 0 || rc.W < minW {
 				minW = rc.W
@@ -236,11 +257,9 @@ func (r *RootView) minRoomWidth() int {
 // el calendario mini anclado en la esquina inferior izquierda. min-width/min-height: 0 y overflow: hidden impiden que
 // el contenido estire las filas 1fr del tablero y deforme la planta.
 const (
-	roomButton         = "position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; padding: 2px; min-width: 0; min-height: 0; width: 100%; height: 100%; overflow: hidden; box-sizing: border-box; text-align: left; background: transparent; border: none; cursor: pointer; font-size: 9.5px; font-weight: 700; line-height: 1.1; color: var(--color-on-surface); transition: opacity 150ms ease, filter 150ms ease;"
+	roomButton         = "position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; padding: 2px; min-width: 0; min-height: 0; width: 100%; height: 100%; overflow: hidden; box-sizing: border-box; text-align: left; background: transparent; border: none; cursor: pointer; font-size: 9.5px; font-weight: 700; line-height: 1.1; color: var(--color-on-surface);"
 	roomButtonSelected = " z-index: 4; background: var(--color-accent-wash); box-shadow: inset 0 0 0 2.5px var(--color-accent), 0 0 0 3px var(--color-accent-wash), 0 4px 12px rgba(0,0,0,0.16);"
-	roomButtonBlur     = " opacity: 0.42; filter: blur(1.5px);"
 	roomButtonMatch    = " box-shadow: inset 0 0 0 2px var(--color-accent);"
-	roomButtonDim      = " opacity: 0.42;"
 	roomNameEllipsis   = "display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
 	roomNameSelected   = "display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--color-accent); color: var(--color-on-accent, #1C1C1E); padding: 1px 4px; border-radius: 4px;"
 	roomAlertDotStyle  = "position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger); box-shadow: 0 0 0 1.5px var(--color-background); pointer-events: none;"
@@ -298,7 +317,7 @@ func floorSurfaceRects(fl *FloorData, rooms []RoomData, exceptRoomID string, g g
 
 // boardMaxHeight es la altura máxima común del tablero de planta en las 4 etapas (Planta, Espacios, Equipamiento y
 // Operación): una sola fuente de verdad para que ambos pisos quepan completos sin scroll ni recortes en ninguna etapa.
-const boardMaxHeight = "56dvh"
+const boardMaxHeight = "80dvh"
 
 // axisLabels devuelve los nodos de numeración de un eje (columnas o filas), espaciando de a 2 cuando hay muchos para
 // que los números de dos dígitos nunca se apiñen ni desborden.
@@ -332,7 +351,7 @@ func numberedFrameStyle(cols, rows int) string {
 // Con lines=true dibuja la cuadrícula en CSS puro y activa el puntero de dibujo; sin padding interno para que
 // e.RelativePosition() mapee exacto a (col, row).
 func boardGridStyle(cols, rows int, lines bool) string {
-	base := fmt.Sprintf("display: grid; container-type: inline-size; grid-template-columns: repeat(%d, minmax(0, 1fr)); grid-template-rows: repeat(%d, minmax(0, 1fr)); width: 100%%; max-width: calc(%s * %d / %d); margin-inline: auto; aspect-ratio: %d / %d; position: relative; gap: 0; padding: 0; background-color: var(--color-background); border: 1px solid var(--color-outline); border-radius: 8px; overflow: hidden;", cols, rows, boardMaxHeight, cols, rows, cols, rows)
+	base := fmt.Sprintf("display: grid; container-type: inline-size; grid-template-columns: repeat(%d, minmax(0, 1fr)); grid-template-rows: repeat(%d, minmax(0, 1fr)); width: 100%%; max-width: calc(%s * %d / %d); margin-inline: auto; aspect-ratio: %d / %d; position: relative; gap: 0; padding: 0; background-color: var(--color-surface); overflow: hidden;", cols, rows, boardMaxHeight, cols, rows, cols, rows)
 	if !lines {
 		return base
 	}
@@ -378,43 +397,6 @@ func eventCell(e dom.Event, cols, rows int) (row, col int, ok bool) {
 		row = rows - 1
 	}
 	return row, col, true
-}
-
-// lineCells recorre todas las celdas entre (r0,c0) y (r1,c1) (Bresenham) para que arrastrar rápido no deje huecos.
-func lineCells(r0, c0, r1, c1 int, visit func(row, col int)) {
-	dr := r1 - r0
-	if dr < 0 {
-		dr = -dr
-	}
-	dc := c1 - c0
-	if dc < 0 {
-		dc = -dc
-	}
-	sr := 1
-	if r0 > r1 {
-		sr = -1
-	}
-	sc := 1
-	if c0 > c1 {
-		sc = -1
-	}
-	err := dc - dr
-	r, c := r0, c0
-	for {
-		visit(r, c)
-		if r == r1 && c == c1 {
-			break
-		}
-		e2 := 2 * err
-		if e2 > -dr {
-			err -= dr
-			c += sc
-		}
-		if e2 < dc {
-			err += dc
-			r += sr
-		}
-	}
 }
 
 // rectElements dibuja una lista de celdas como los rectángulos mínimos de roomlayout.Rects.

@@ -35,7 +35,7 @@ func TestUI_Screens(t *testing.T) {
 	if err := occ.Validate(); err != nil {
 		t.Fatalf("Validate() error: %v", err)
 	}
-	if occ.ID != ui.OccupancyID || occ.Main == nil || occ.Help == "" || len(occ.Children) != 0 {
+	if occ.ID != ui.OccupancyID || occ.PrimaryCard == nil || occ.Help == "" || len(occ.Children) != 0 {
 		t.Fatalf("want the «Occupancy» leaf (a Main card with Help), got %+v", occ.ID)
 	}
 }

@@ -1,5 +1,7 @@
 # Diagrama ERD - `room_layout`
 
+Muestra las tablas persistidas por [migrate/migrate.go](../../migrate/migrate.go) y declaradas en [definition.go](../../definition.go), verificadas por `tests/migrate_test.go`.
+
 ```mermaid
 erDiagram
     room_floor {
@@ -18,7 +20,8 @@ erDiagram
         string id PK
         string tenant_id
         string floor_id FK
-        string code
+        string room_type
+        string cells
         string name
         string notes
         boolean is_active
@@ -30,26 +33,13 @@ erDiagram
         string tenant_id
         string room_id FK
         string kind
-        string code
         string cell
         string status
         string reason
         string next_maintenance
         string items
-    }
-
-    room_equipment {
-        string id PK
-        string tenant_id
-        string name
         string device_id
-        int updated_at
-    }
-
-    room_space_equipment {
-        string tenant_id
-        string room_id PK, FK
-        string equipment_id PK, FK
+        boolean leased
     }
 
     room_category {
@@ -82,8 +72,6 @@ erDiagram
 
     room_floor ||--o{ room_space : "contiene"
     room_space ||--o{ room_artifact : "ubica"
-    room_space ||--o{ room_space_equipment : "tiene"
-    room_equipment ||--o{ room_space_equipment : "asignado a"
     room_space ||--o{ room_category : "habilitado para"
     room_space ||--o{ room_shift : "ocupa"
     room_shift ||--o{ room_shift_cancellation : "cancela ocurrencia"

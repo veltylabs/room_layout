@@ -9,12 +9,12 @@ import (
 	"webtyp.com/apptest"
 	"webtyp.com/components/selectsearch"
 	"webtyp.com/components/stepindicator"
+	"webtyp.com/components/weekgrid"
 )
 
-// Etapas del indicador de pasos de «Configurar mapa», en su orden.
+// Etapas del indicador de pasos de «Configurar mapa», en su orden (D23).
 const (
-	stepPlan = iota
-	stepSpaces
+	stepPlanSpaces = iota
 	stepEquipment
 	stepOperation
 )
@@ -46,6 +46,7 @@ var All = apptest.Stories[Given]{
 	SelfServiceSeesOwnBoxesAndAdjustsShift,
 	CannotTouchOtherShift,
 	ResolveOverlapInDashboard,
+	SupportRoomShiftWithoutSpecialty,
 }
 
 // setupTwoDoctorsInTwoBoxes prepara dos boxes (Box 1 y Box 2), un PC de este equipo en Box 1, Dra. Ana Rojas con rol
@@ -62,15 +63,15 @@ func setupTwoDoctorsInTwoBoxes(admin *apptest.Session, g Given, doc1RUT, doc1Nam
 	admin.OpenScreen(ui.OccupancyID)
 	admin.FindButton(ui.ButtonConfigureMap).Click()
 
-	// Planta: un piso y su superficie útil.
+	// Planta y espacios: un piso y su superficie útil con arrastre rectangular (D23, D25).
 	admin.FindButton(ui.ButtonAddFloor).Click()
-	admin.Find(ui.ClsBoard).DragThrough(apptest.Zigzag(apptest.Point{X: 0.05, Y: 0.05}, apptest.Point{X: 0.85, Y: 0.55}, 0.02)...)
+	admin.Find(ui.ClsBoard).DragThrough(apptest.Point{X: 0.05, Y: 0.05}, apptest.Point{X: 0.85, Y: 0.55})
 
-	// Espacios: Box 1 a la izquierda y Box 2 a la derecha.
-	admin.Find(clsStep).Nth(stepSpaces).Click()
-	admin.Find(ui.ClsBoard).DragThrough(apptest.Zigzag(apptest.Point{X: 0.1, Y: 0.1}, apptest.Point{X: 0.35, Y: 0.3}, 0.02)...)
+	// Cambiar a modo Espacios: Box 1 a la izquierda y Box 2 a la derecha.
+	admin.FindButton(ui.ButtonModeSpaces).Click()
+	admin.Find(ui.ClsBoard).DragThrough(apptest.Point{X: 0.1, Y: 0.1}, apptest.Point{X: 0.35, Y: 0.3})
 	admin.ExpectPageText("Spaces: 1")
-	admin.Find(ui.ClsBoard).DragThrough(apptest.Zigzag(apptest.Point{X: 0.5, Y: 0.1}, apptest.Point{X: 0.75, Y: 0.3}, 0.02)...)
+	admin.Find(ui.ClsBoard).DragThrough(apptest.Point{X: 0.5, Y: 0.1}, apptest.Point{X: 0.75, Y: 0.3})
 	admin.ExpectPageText("Spaces: 2")
 
 	// Equipamiento: un PC en Box 1 enlazado a este equipo.
@@ -91,10 +92,9 @@ func assignMorningMonday(ses *apptest.Session, occupantName, roomName string) {
 	ses.Find(selectsearch.ClsSsHeader).Click()
 	ses.Find(selectsearch.ClsSsOption).WithText(occupantName).Click()
 	ses.FindButton(ui.ButtonRoom(roomName)).Click()
-	ses.FindButton(ui.ButtonAssignShift).Click()
-	ses.FindButton(ui.ButtonSlot(1, false)).Click()
-	ses.FindButton(ui.ButtonSaveAssign).Click()
-	ses.ExpectPageText(occupantName + " (")
+	// Única forma de asignar (D22): arrastrar en la columna del lunes en weekgrid.
+	ses.Find(weekgrid.ClsCanvas).DragThrough(apptest.Point{X: 0.15, Y: 0.05}, apptest.Point{X: 0.15, Y: 0.45})
+	ses.ExpectPageText(occupantName)
 }
 
 // clsStep es cada paso del indicador (Planta, Espacios, Equipamiento, Operación).
@@ -110,13 +110,13 @@ func GiveRoomWithThisPC(admin *apptest.Session, occupantName string) {
 	admin.OpenScreen(ui.OccupancyID)
 	admin.FindButton(ui.ButtonConfigureMap).Click()
 
-	// Planta: un piso y su superficie útil.
+	// Planta y espacios: un piso y su superficie útil con arrastre rectangular (D23, D25).
 	admin.FindButton(ui.ButtonAddFloor).Click()
-	admin.Find(ui.ClsBoard).DragThrough(apptest.Zigzag(apptest.Point{X: 0.05, Y: 0.05}, apptest.Point{X: 0.6, Y: 0.5}, 0.02)...)
+	admin.Find(ui.ClsBoard).DragThrough(apptest.Point{X: 0.05, Y: 0.05}, apptest.Point{X: 0.6, Y: 0.5})
 
-	// Espacios: un box dentro de la superficie.
-	admin.Find(clsStep).Nth(stepSpaces).Click()
-	admin.Find(ui.ClsBoard).DragThrough(apptest.Zigzag(apptest.Point{X: 0.1, Y: 0.1}, apptest.Point{X: 0.35, Y: 0.3}, 0.02)...)
+	// Cambiar a modo Espacios: un box dentro de la superficie.
+	admin.FindButton(ui.ButtonModeSpaces).Click()
+	admin.Find(ui.ClsBoard).DragThrough(apptest.Point{X: 0.1, Y: 0.1}, apptest.Point{X: 0.35, Y: 0.3})
 	admin.ExpectPageText("Spaces: 1")
 
 	// Equipamiento: un PC en el box, enlazado al equipo de red de este puesto.
@@ -127,13 +127,11 @@ func GiveRoomWithThisPC(admin *apptest.Session, occupantName string) {
 	admin.Find(ui.ClsBoard).PointAt(apptest.Point{X: 0.2, Y: 0.2}) // tocarlo lo elige
 	admin.ChooseOption(ui.FieldDeviceID, 1)                         // 0 es «Sin vincular»
 
-	// Operación: el profesional, su box y un bloque.
+	// Operación: el profesional, su box y arrastrar una franja en weekgrid (única forma, D22).
 	admin.Find(clsStep).Nth(stepOperation).Click()
 	admin.Find(selectsearch.ClsSsHeader).Click() // el encabezado abre la lista (el toggle es una casilla oculta)
 	admin.Find(selectsearch.ClsSsOption).WithText(occupantName).Click()
 	admin.FindButton(ui.ButtonRoom(firstRoom)).Click()
-	admin.FindButton(ui.ButtonAssignShift).Click()
-	admin.FindButton(ui.ButtonSlot(1, false)).Click()
-	admin.FindButton(ui.ButtonSaveAssign).Click()
-	admin.ExpectPageText(occupantName + " (")
+	admin.Find(weekgrid.ClsCanvas).DragThrough(apptest.Point{X: 0.15, Y: 0.05}, apptest.Point{X: 0.15, Y: 0.45})
+	admin.ExpectPageText(occupantName)
 }

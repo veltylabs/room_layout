@@ -150,8 +150,8 @@ func TestMap_OperationToolbarUpdatesAfterReload(t *testing.T) {
 	dc.flush()
 
 	got := el.String()
-	if !containsStr(got, "<strong>8%</strong>") || !containsStr(got, "<strong>11</strong>") {
-		t.Fatalf("toolbar did not update after reload; want 8%% and 11 free blocks, got HTML:\n%s", got)
+	if !containsStr(got, "Occupancy 8%") {
+		t.Fatalf("floor occupancy did not update after reload; want Occupancy 8%%, got HTML:\n%s", got)
 	}
 }
 

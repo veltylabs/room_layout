@@ -5,7 +5,7 @@ package stories
 import (
 	"github.com/veltylabs/room_layout/ui"
 	"webtyp.com/apptest"
-	"webtyp.com/components/selectsearch"
+	"webtyp.com/components/weekgrid"
 )
 
 const (
@@ -31,13 +31,9 @@ var SelfServiceSeesOwnBoxesAndAdjustsShift = apptest.Story[Given]{
 		doc.FindButton(ui.ButtonRoom(firstRoom)).ExpectVisible()
 		doc.FindButton(ui.ButtonRoom(secondRoom)).ExpectGone()
 
-		// Acomoda su propio turno agregando el martes en la mañana.
-		doc.Find(selectsearch.ClsSsHeader).Click()
-		doc.Find(selectsearch.ClsSsOption).WithText(doc1Name).Click()
+		// Acomoda su propio turno arrastrando el martes en la mañana (en autogestión guarda directo sin popup).
 		doc.FindButton(ui.ButtonRoom(firstRoom)).Click()
-		doc.FindButton(ui.ButtonAssignShift).Click()
-		doc.FindButton(ui.ButtonSlot(2, false)).Click()
-		doc.FindButton(ui.ButtonSaveAssign).Click()
-		doc.ExpectPageText(doc1Name + " (")
+		doc.Find(weekgrid.ClsCanvas).DragThrough(apptest.Point{X: 0.75, Y: 0.05}, apptest.Point{X: 0.75, Y: 0.45})
+		doc.ExpectPageText(doc1Name)
 	},
 }

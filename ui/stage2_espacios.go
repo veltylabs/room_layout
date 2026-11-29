@@ -7,6 +7,7 @@ import (
 	"webtyp.com/fmt"
 	"webtyp.com/html"
 	"webtyp.com/lang"
+	"webtyp.com/msgtype"
 	"webtyp.com/svg"
 	"webtyp.com/widget"
 )
@@ -18,10 +19,16 @@ const (
 )
 
 const (
-	dragNone    = 0
-	dragPaint   = 1 // dibujar/quitar celdas de un espacio
-	dragMarquee = 3 // marco de selección múltiple
-	dragMoveSet = 4 // mover 1 o varios espacios seleccionados juntos
+	dragNone     = 0
+	dragPaint    = 1 // rectángulo para dibujar/quitar celdas de un espacio (D25)
+	dragMarquee  = 3 // marco de selección múltiple de espacios
+	dragMoveSet  = 4 // mover 1 o varios espacios seleccionados juntos
+	dragPlanRect = 5 // rectángulo para marcar/quitar celdas útiles de la planta (D25)
+)
+
+const (
+	habRectStyle     = "background: var(--color-primary); pointer-events: none;"
+	roomsSubgridBase = "grid-row: 1 / -1; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; z-index: 2; pointer-events: none;"
 )
 
 type movedRoom struct {
@@ -29,9 +36,14 @@ type movedRoom struct {
 	cells []string // celdas desplazadas durante el arrastre
 }
 
+// Stage2Espacios es la etapa unificada «Planta y espacios» (D23): permite alternar entre
+// editar espacios y editar la planta del edificio viendo siempre los espacios como referencia.
 type Stage2Espacios struct {
 	dom.Element
 	Root *RootView
+
+	editingPlan    bool
+	editingPlanSig *dom.SignalBool
 
 	Tool        string // toolMove, toolEdit o toolMulti (cambia desde la barra junto al box)
 	IsDrafting  bool
@@ -55,6 +67,7 @@ type Stage2Espacios struct {
 	boardRows   int
 	formNodes   *dom.SignalNodes
 	countNode   *dom.SignalString
+	helpNode    *dom.SignalString
 
 	confirm    *modaldialog.ModalDialog // «¿Eliminar «Psicología»?» antes de quitar un espacio
 	deleteName *dom.SignalString
@@ -66,8 +79,61 @@ type Stage2Espacios struct {
 
 type floorLayers struct {
 	floorID string
-	rooms   *dom.SignalNodes // rellenos y contornos de espacios guardados
-	draft   *dom.SignalNodes // espacio(s) seleccionado(s) + mini-barra contextual + marco
+	hab     *dom.SignalNodes // celdas útiles de la planta (color primario en modo Planta, neutro en Espacios)
+	rooms   *dom.SignalNodes // rellenos y contornos de espacios guardados (subgrid con widget.Receded en modo Planta)
+	draft   *dom.SignalNodes // espacio(s) seleccionado(s) + mini-barra contextual + marco rectangular
+	header  *dom.SignalNodes // cabecera de tarjeta (texto en Espacios, campo editable en Planta)
+	footer  *dom.SignalNodes // pie de tarjeta (vacío en Espacios, botón Limpiar en Planta)
+}
+
+func (s *Stage2Espacios) hasAnyHabitable() bool {
+	for i := range s.Root.Floors {
+		if len(s.Root.Floors[i].HabitableCells) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Stage2Espacios) helpText() string {
+	if s.editingPlan {
+		return lang.Translate("Drag a rectangle to mark or clear usable floor cells.").String()
+	}
+	return lang.Translate("Touch a space to move or edit it. Drag a rectangle on free cells to create a new space.").String()
+}
+
+func (s *Stage2Espacios) habStyle() string {
+	if s.editingPlan {
+		return habRectStyle
+	}
+	return planFree + " pointer-events: none;"
+}
+
+func (s *Stage2Espacios) setMode(plan bool) {
+	if s.editingPlan == plan {
+		return
+	}
+	s.editingPlan = plan
+	if s.editingPlanSig != nil {
+		s.editingPlanSig.Set(plan)
+	}
+	s.dragKind = dragNone
+	s.drag.marqueeOn = false
+	if plan {
+		s.EditingID, s.pendingName, s.dirty = "", "", false
+		s.DraftCells = nil
+		s.selectedIDs = nil
+		s.movingGroup = nil
+	} else {
+		if s.DraftName == "" {
+			s.DraftName = s.newName()
+		}
+		s.IsDrafting = true
+	}
+	if s.helpNode != nil {
+		s.helpNode.Set(s.helpText())
+	}
+	s.refresh()
 }
 
 func (s *Stage2Espacios) Render() *dom.Element {
@@ -82,14 +148,21 @@ func (s *Stage2Espacios) Render() *dom.Element {
 	if !s.started {
 		s.started = true
 		s.IsDrafting = true
+		s.editingPlan = !s.hasAnyHabitable()
+	}
+	if s.editingPlanSig == nil {
+		s.editingPlanSig = dom.NewBool(s.editingPlan)
+	} else {
+		s.editingPlanSig.Set(s.editingPlan)
 	}
 	if s.DraftName == "" {
 		s.DraftName = s.newName()
 	}
 
-	header := root.header(1)
+	header := root.header(StagePlanSpaces)
 
 	s.countNode = dom.NewString(s.spacesCountText())
+	s.helpNode = dom.NewString(s.helpText())
 	legendItem := func(swatch string, label lang.Text) *dom.Element {
 		return html.Span().Class(clsLegendItem).Child(html.Span().Class(swatch), html.Span().Text(lang.Translate(label).String()))
 	}
@@ -102,18 +175,27 @@ func (s *Stage2Espacios) Render() *dom.Element {
 		legendItem(clsSwatchFree, "Free"),
 	)
 
-	help := stageHelp(lang.Text("Touch a space to move or edit it. Drag on free cells to create a new space."), legend)
+	help := html.Div().Class(clsHelpLine).Child(html.Span().BindText(s.helpNode), legend)
 
 	s.sliderNodes = dom.NewNodes(s.buildFloorCards()...)
 	content := html.Div().Class(clsContent).Child(html.Div().Class(clsFloorStrip).BindChildren(s.sliderNodes))
 
+	return html.Div().Class(clsStage).
+		Child(header, help, content, s.deleteDialog())
+}
+
+// RenderAside devuelve el panel de propiedades y espacios desactivados para la tarjeta secundaria de platformd (D27).
+func (s *Stage2Espacios) RenderAside() *dom.Element {
+	if s.DraftType == "" {
+		s.DraftType = RoomTypeBox
+	}
+	if s.DraftName == "" {
+		s.DraftName = s.newName()
+	}
 	s.formNodes = dom.NewNodes(s.formPanels()...)
-	aside := html.Aside().Class(clsAside).Child(
+	return html.Aside().Class(clsAside).Child(
 		html.Div().BindChildren(s.formNodes),
 	)
-
-	return html.Div().Class(clsStage).
-		Child(header, help, html.Div().Class(clsColumns).Child(content, aside), s.deleteDialog())
 }
 
 func (s *Stage2Espacios) spacesCountText() string {
@@ -129,10 +211,80 @@ func (s *Stage2Espacios) isInSelection(id string) bool {
 	return false
 }
 
-// buildForm es el panel del espacio seleccionado (o de la selección múltiple).
+// modeSwitcher es el selector segmentado «Espacios | Planta» arriba del panel derecho (D23).
+func (s *Stage2Espacios) modeSwitcher() *dom.Element {
+	mk := func(name string, label lang.Text, active bool, toPlan bool) *dom.Element {
+		btn := html.Button().Class(clsSegItem).Attr("type", "button").Attr("name", name).
+			Text(lang.Translate(label).String()).
+			OnClick(func(dom.Event) { s.setMode(toPlan) })
+		if active {
+			btn.SetState(widget.Selected)
+		}
+		return btn
+	}
+	return html.Div().Class(clsSeg).Child(
+		mk(ButtonModeSpaces, "Spaces", !s.editingPlan, false),
+		mk(ButtonModePlan, "Floor plan", s.editingPlan, true),
+	)
+}
+
+// buildPlanPanel es el panel derecho cuando está activo el modo «Editar planta» (D23).
+func (s *Stage2Espacios) buildPlanPanel() *dom.Element {
+	root := s.Root
+
+	edgeCtrl := func(label lang.Text, edge string) *dom.Element {
+		minus := html.Button().Class(clsSmallButton).Attr("type", "button").Text("−").
+			OnClick(func(dom.Event) { root.ResizeEdge(edge, -1) })
+		plus := html.Button().Class(clsSmallButton).Attr("type", "button").Text("+").
+			OnClick(func(dom.Event) { root.ResizeEdge(edge, +1) })
+		return html.Div().Class(clsAssignRow).Child(
+			html.Span().Class(clsItemName).Text(lang.Translate(label).String()),
+			minus,
+			plus,
+		)
+	}
+
+	sizeLabel := html.Strong().BindTextFunc(func() string {
+		_ = root.VerSig.Get()
+		return fmt.Sprint(root.Cols) + " × " + fmt.Sprint(root.Rows)
+	})
+
+	addFloor := html.Button().Class(clsButton).Attr("type", "button").Attr("name", ButtonAddFloor).
+		Text("+ " + lang.Translate("Add floor").String()).
+		OnClick(func(dom.Event) {
+			root.AddFloor(lang.Translate("Floor", len(root.Floors)+1).String())
+		})
+
+	gridBlock := html.Div().Class(clsField).
+		Child(
+			html.Div().Class(clsAssignRow).Child(
+				html.Span().Class(clsItemName).Text(lang.Translate("Building grid").String()),
+				sizeLabel,
+			),
+			edgeCtrl(lang.Text("Top"), EdgeTop),
+			edgeCtrl(lang.Text("Bottom"), EdgeBottom),
+			edgeCtrl(lang.Text("Left"), EdgeLeft),
+			edgeCtrl(lang.Text("Right"), EdgeRight),
+		)
+
+	return html.Div().Class(clsPanel).Child(
+		s.modeSwitcher(),
+		html.H3().Class(clsPanelTitle).Text(lang.Translate("Edit floor plan").String()),
+		html.Span().Class(clsField).Text(lang.Translate("Drag a rectangle to mark or clear usable floor cells.").String()),
+		addFloor,
+		gridBlock,
+	)
+}
+
+// buildForm es el panel del espacio seleccionado (o de la selección múltiple) en modo «Espacios».
 func (s *Stage2Espacios) buildForm() *dom.Element {
+	if s.editingPlan {
+		return s.buildPlanPanel()
+	}
+
 	if len(s.selectedIDs) > 1 {
 		return html.Div().Class(clsPanel).Child(
+			s.modeSwitcher(),
 			html.H3().Class(clsPanelTitle).Text(fmt.Sprint(len(s.selectedIDs))+" "+lang.Translate("selected spaces").String()),
 			html.Span().Class(clsField).Text(lang.Translate("Drag any selected space to move them together.").String()),
 			html.Button().Class(clsButton).Attr("type", "button").Text(lang.Translate("Clear selection").String()).
@@ -150,7 +302,7 @@ func (s *Stage2Espacios) buildForm() *dom.Element {
 		title = lang.Translate("Edit space").String()
 	}
 	typeBtn := func(roomType string, label lang.Text) *dom.Element {
-		btn := html.Button().Class(clsSegItem).Attr("type", "button").Text(lang.Translate(label).String())
+		btn := html.Button().Class(clsSegItem).Attr("type", "button").Attr("name", ButtonRoomType(roomType)).Text(lang.Translate(label).String())
 		if s.DraftType == roomType {
 			btn.SetState(widget.Selected)
 		}
@@ -161,6 +313,7 @@ func (s *Stage2Espacios) buildForm() *dom.Element {
 		})
 	}
 	panel := html.Div().Class(clsPanel).Child(
+		s.modeSwitcher(),
 		html.H3().Class(clsPanelTitle).Text(title),
 		html.Label().Class(clsField).Text(lang.Translate("Space name").String()).
 			Child(html.Input("text").Class(clsInput).Attr("value", s.DraftName).
@@ -179,12 +332,14 @@ func (s *Stage2Espacios) buildForm() *dom.Element {
 	)
 	if s.EditingID != "" {
 		id := s.EditingID
-		// Desactivar es solo por remodelación o estado desconocido: deja de dibujarse y se reactiva desde la lista (D21).
-		panel.Child(html.Button().Class(clsButton).Attr("type", "button").Text(lang.Translate("Deactivate").String()).
-			OnClick(func(dom.Event) {
-				s.startNew()
-				s.Root.deactivateRoom(id)
-			}))
+		// D33: acción de ciclo de vida separada visualmente del formulario de propiedades (room_type != is_active).
+		panel.Child(html.Div().Class(clsFooter).Child(
+			html.Button().Class(clsDanger).Attr("type", "button").Text(lang.Translate("Deactivate").String()).
+				OnClick(func(dom.Event) {
+					s.startNew()
+					s.Root.deactivateRoom(id)
+				}),
+		))
 	}
 	return panel
 }
@@ -228,12 +383,75 @@ func (s *Stage2Espacios) repaintDraft() {
 	}
 }
 
+func (s *Stage2Espacios) floorByID(id string) *FloorData {
+	for i := range s.Root.Floors {
+		if s.Root.Floors[i].ID == id {
+			return &s.Root.Floors[i]
+		}
+	}
+	return nil
+}
+
+func (s *Stage2Espacios) floorHeaderElements(fl *FloorData) []*dom.Element {
+	if s.editingPlan {
+		return []*dom.Element{
+			html.Span().Class(clsFloorBadge).Text(fmt.Sprint(fl.Position)),
+			html.Label().Class(clsField).Text(lang.Translate("Floor name").String()).
+				Attr("title", lang.Translate("The name shown on the map; change it and it is saved.").String()).
+				Child(html.Input("text").Class(clsInput).Attr("value", fl.Name).
+					Attr("placeholder", lang.Translate("e.g. Floor 1 · Reception").String()).
+					OnChange(func(e dom.Event) {
+						fl.Name = e.TargetValue()
+						s.Root.saveFloor(*fl)
+					})),
+		}
+	}
+	return []*dom.Element{
+		html.Span().Class(clsFloorBadge).Text(fmt.Sprint(fl.Position)),
+		html.Span().Class(clsFloorName).Text(fl.Name),
+	}
+}
+
+func (s *Stage2Espacios) floorFooterElements(fl *FloorData, habNodes *dom.SignalNodes) []*dom.Element {
+	if !s.editingPlan {
+		return nil
+	}
+	return []*dom.Element{
+		html.Button().Class(clsButton).Attr("type", "button").Text(lang.Translate("Clear").String()).
+			OnClick(func(dom.Event) {
+				// Protege las celdas ocupadas por espacios activos (D26).
+				var kept []string
+				blocked := false
+				for _, coord := range fl.HabitableCells {
+					if FindRoomByCell(s.Root.Rooms, fl.ID, coord) != nil {
+						kept = append(kept, coord)
+						blocked = true
+					}
+				}
+				if len(kept) != len(fl.HabitableCells) {
+					fl.HabitableCells = kept
+					habNodes.Set(rectElements(fl.HabitableCells, s.habStyle()))
+					s.Root.saveFloor(*fl)
+				}
+				if blocked {
+					s.Root.notify(msgtype.Info, lang.Translate("Move or remove spaces before trimming that area.").String())
+				}
+			}),
+	}
+}
+
 func (s *Stage2Espacios) refresh() {
 	s.resolvePending()
 	if s.countNode != nil {
 		s.countNode.Set(s.spacesCountText())
 	}
+	habSt := s.habStyle()
 	for _, fl := range s.floors {
+		if data := s.floorByID(fl.floorID); data != nil {
+			fl.hab.Set(rectElements(data.HabitableCells, habSt))
+			fl.header.Set(s.floorHeaderElements(data))
+			fl.footer.Set(s.floorFooterElements(data, fl.hab))
+		}
 		fl.rooms.Set(s.savedRoomElements(fl.floorID))
 		if s.Root.isActiveFloor(fl.floorID) {
 			fl.draft.Set(s.draftElements())
@@ -248,6 +466,15 @@ func (s *Stage2Espacios) refresh() {
 
 func (s *Stage2Espacios) RebuildFloors() {
 	root := s.Root
+	if len(root.Floors) == 0 && !s.editingPlan {
+		s.editingPlan = true
+		if s.editingPlanSig != nil {
+			s.editingPlanSig.Set(true)
+		}
+		if s.helpNode != nil {
+			s.helpNode.Set(s.helpText())
+		}
+	}
 	if s.sliderNodes != nil && len(s.floors) == len(root.shownFloors()) && s.boardCols == root.Cols && s.boardRows == root.Rows {
 		same := true
 		for idx, fIdx := range root.shownFloors() {
@@ -276,6 +503,9 @@ func (s *Stage2Espacios) RebuildFloors() {
 const draftFillStyle = "background: var(--color-accent-wash); pointer-events: none;"
 
 func (s *Stage2Espacios) hiddenInSavedLayer(rmID string) bool {
+	if s.editingPlan {
+		return false
+	}
 	return s.isInSelection(rmID) || rmID == s.EditingID
 }
 
@@ -288,16 +518,29 @@ func (s *Stage2Espacios) savedRoomElements(floorID string) []*dom.Element {
 			continue
 		}
 		fill := roomFill(rm.RoomType) + " pointer-events: none;"
+		stroke := "var(--color-primary)"
+		labelColor := ""
+		if s.editingPlan {
+			// Sobre el fondo primario de la planta, todos los espacios usan relleno claro y borde en contraste
+			// (atenuados como conjunto por widget.Receded) para que cada box siga siendo nítido y reconocible.
+			fill = "background: var(--color-surface); pointer-events: none;"
+			stroke = "var(--color-on-primary)"
+			labelColor = " color: var(--color-on-primary);"
+		}
 		out = append(out, rectElements(rm.Cells, fill)...)
-		if perim := roomPerimeterSVG(rm.Cells, root.Cols, root.Rows, "var(--color-primary)", 2); perim != nil {
+		if perim := roomPerimeterSVG(rm.Cells, root.Cols, root.Rows, stroke, 2); perim != nil {
 			out = append(out, perim)
 		}
-		out = append(out, roomLabelElement(rm.ID, rm.Name, rm.Cells, 2))
+		out = append(out, roomLabelElementStyled(rm.ID, rm.Name, rm.Cells, 2, labelColor))
 	}
 	return out
 }
 
 func roomLabelElement(keyPrefix, name string, cells []string, zIndex int) *dom.Element {
+	return roomLabelElementStyled(keyPrefix, name, cells, zIndex, "")
+}
+
+func roomLabelElementStyled(keyPrefix, name string, cells []string, zIndex int, extraStyle string) *dom.Element {
 	rc, ok := bestRoomRect(parseCells(cells))
 	if !ok {
 		return html.Span()
@@ -305,7 +548,7 @@ func roomLabelElement(keyPrefix, name string, cells []string, zIndex int) *dom.E
 	return applyStyle(html.Div().Attr("aria-hidden", "true").
 		Key(fmt.Sprintf("%s-%s-%d,%d,%d,%d", keyPrefix, name, rc.Col, rc.Row, rc.W, rc.H)).
 		Child(applyStyle(html.Span().Text(name), roomNameEllipsis)),
-		fmt.Sprintf("grid-row: %d / span %d; grid-column: %d / span %d; ", rc.Row, rc.H, rc.Col, rc.W)+roomOutline+fmt.Sprintf(" z-index: %d;", zIndex))
+		fmt.Sprintf("grid-row: %d / span %d; grid-column: %d / span %d; ", rc.Row, rc.H, rc.Col, rc.W)+roomOutline+extraStyle+fmt.Sprintf(" z-index: %d;", zIndex))
 }
 
 // boxContextBar dibuja la mini-barra de iconos (Mover, Editar celdas, Selección múltiple, Eliminar)
@@ -390,6 +633,13 @@ func (s *Stage2Espacios) boxContextBar(coords []string) *dom.Element {
 }
 
 func (s *Stage2Espacios) draftElements() []*dom.Element {
+	if s.editingPlan {
+		if mq := s.drag.marqueeElement(); mq != nil {
+			return []*dom.Element{mq}
+		}
+		return nil
+	}
+
 	root := s.Root
 	var out []*dom.Element
 
@@ -451,40 +701,49 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 	s.boardCols, s.boardRows = root.Cols, root.Rows
 	var cards []*dom.Element
 	s.floors = s.floors[:0]
+	habSt := s.habStyle()
 
 	for _, i := range root.shownFloors() {
 		fl := &root.Floors[i]
 		fIdx := i
 
 		floorCard := html.Article().Class(clsFloor)
-		fHeader := html.Div().Class(clsFloorHeader).
-			Child(
-				html.Span().Class(clsFloorBadge).Text(fmt.Sprint(fl.Position)),
-				html.Span().Class(clsFloorName).Text(fl.Name),
-			)
+		headerNodes := dom.NewNodes(s.floorHeaderElements(fl)...)
+		fHeader := html.Div().Class(clsFloorHeader).BindChildren(headerNodes)
 
+		habNodes := dom.NewNodes(rectElements(fl.HabitableCells, habSt)...)
 		roomsNodes := dom.NewNodes(s.savedRoomElements(fl.ID)...)
 		var initDraft []*dom.Element
 		if root.isActiveFloor(fl.ID) {
 			initDraft = s.draftElements()
 		}
 		draftNodes := dom.NewNodes(initDraft...)
-		s.floors = append(s.floors, floorLayers{floorID: fl.ID, rooms: roomsNodes, draft: draftNodes})
+		footerNodes := dom.NewNodes(s.floorFooterElements(fl, habNodes)...)
+		fFooter := html.Div().Class(clsFooter).BindChildren(footerNodes)
 
-		board := applyStyle(html.Div().Class("grid", clsBoard), boardGridStyle(root.Cols, root.Rows, true))
-		for _, hab := range rectElements(fl.HabitableCells, planFree+" pointer-events: none;") {
-			board.Child(hab)
-		}
-		board.Child(
-			html.Div().StyleProp("display", "contents").BindChildren(roomsNodes),
-			html.Div().StyleProp("display", "contents").BindChildren(draftNodes),
-			gridLinesOverlay(root.Cols, root.Rows),
-		)
+		s.floors = append(s.floors, floorLayers{
+			floorID: fl.ID,
+			hab:     habNodes,
+			rooms:   roomsNodes,
+			draft:   draftNodes,
+			header:  headerNodes,
+			footer:  footerNodes,
+		})
+
+		roomsLayer := applyStyle(
+			html.Div().Class(clsRoomLayer).BindState(widget.Receded, s.editingPlanSig),
+			roomsSubgridBase,
+		).BindChildren(roomsNodes)
+
+		board := applyStyle(html.Div().Class("grid", clsBoard), boardGridStyle(root.Cols, root.Rows, true)).
+			Child(
+				html.Div().StyleProp("display", "contents").BindChildren(habNodes),
+				gridLinesOverlay(root.Cols, root.Rows),
+				roomsLayer,
+				html.Div().StyleProp("display", "contents").BindChildren(draftNodes),
+			)
 
 		board.OnPointerDown(func(e dom.Event) {
-			if !s.IsDrafting {
-				return
-			}
 			row, col, ok := eventCell(e, root.Cols, root.Rows)
 			if !ok {
 				return
@@ -494,6 +753,19 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 				root.ActiveFloor = fIdx
 				s.selectedIDs = nil
 				s.movingGroup = nil
+			}
+
+			// Modo Editar planta: arrastre rectangular único para marcar o quitar celdas útiles (D25).
+			if s.editingPlan {
+				s.dragKind = dragPlanRect
+				s.dragMode = !CellInList(fl.HabitableCells, coord)
+				s.drag.beginMarquee(row, col)
+				s.repaintDraft()
+				return
+			}
+
+			if !s.IsDrafting {
+				return
 			}
 
 			hit := FindRoomByCell(root.Rooms, fl.ID, coord)
@@ -524,14 +796,11 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 					s.startGroupMove(fl, row, col)
 					return
 				}
-				// Ya es el espacio seleccionado: si está en Editar celdas, quita la celda; si está en Mover, arrastra el box.
+				// Ya es el espacio seleccionado: si está en Editar celdas, arrastra rectángulo para quitar; si está en Mover, arrastra el box.
 				if s.Tool == toolEdit {
 					s.dragKind = dragPaint
 					s.dragMode = false
-					s.drag.begin(row, col)
-					if len(s.DraftCells) > 1 {
-						s.DraftCells = RemoveCell(s.DraftCells, coord)
-					}
+					s.drag.beginMarquee(row, col)
 					s.repaintDraft()
 					return
 				}
@@ -539,7 +808,7 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 				return
 			}
 
-			// 3. Tocó fuera de cualquier box (celda libre habitable): crea un box nuevo o extiende si está en Editar.
+			// 3. Tocó fuera de cualquier box (celda libre habitable): crea un box nuevo o extiende con arrastre rectangular (D25).
 			if !CellInList(fl.HabitableCells, coord) {
 				return
 			}
@@ -547,7 +816,7 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 			needNew := s.Tool != toolEdit || (!isDrafted && len(s.DraftCells) > 0 && !touches(s.DraftCells, coord))
 			s.dragKind = dragPaint
 			s.dragMode = !isDrafted
-			s.drag.begin(row, col)
+			s.drag.beginMarquee(row, col)
 			if needNew {
 				s.EditingID, s.pendingName, s.dirty = "", "", false
 				s.DraftName = s.newName()
@@ -558,19 +827,14 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 				s.Tool = toolEdit
 				s.IsDrafting = true
 			}
-			if s.dragMode {
-				s.DraftCells = AddCell(s.DraftCells, coord)
-			} else if len(s.DraftCells) > 1 {
-				s.DraftCells = RemoveCell(s.DraftCells, coord)
-			}
 			s.repaintDraft()
 		}).
 			OnPointerMove(func(e dom.Event) {
-				if s.dragKind == dragNone || !s.IsDrafting || root.ActiveFloor != fIdx {
+				if s.dragKind == dragNone || root.ActiveFloor != fIdx {
 					return
 				}
 				row, col, ok := eventCell(e, root.Cols, root.Rows)
-				prevR, prevC, changedStep := s.drag.step(row, col)
+				_, _, changedStep := s.drag.step(row, col)
 				if !ok || !changedStep {
 					return
 				}
@@ -578,35 +842,16 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 				case dragMoveSet:
 					dr, dc := s.drag.delta(row, col)
 					s.applyGroupMove(fl, dr, dc)
-				case dragMarquee:
+				case dragMarquee, dragPaint, dragPlanRect:
 					s.drag.mqR1, s.drag.mqC1 = row, col
 					s.repaintDraft()
-				case dragPaint:
-					changed := false
-					lineCells(prevR, prevC, row, col, func(r, c int) {
-						coord := FormatCell(r, c)
-						if !CellInList(fl.HabitableCells, coord) || s.otherRoom(fl.ID, coord) != nil {
-							return
-						}
-						has := CellInList(s.DraftCells, coord)
-						if s.dragMode && !has {
-							s.DraftCells = AddCell(s.DraftCells, coord)
-							changed = true
-						} else if !s.dragMode && has && len(s.DraftCells) > 1 {
-							s.DraftCells = RemoveCell(s.DraftCells, coord)
-							changed = true
-						}
-					})
-					if changed {
-						s.repaintDraft()
-					}
 				}
 			}).
-			OnPointerUp(func(dom.Event) { s.endStroke(fl) }).
-			OnPointerLeave(func(dom.Event) { s.endStroke(fl) })
+			OnPointerUp(func(dom.Event) { s.endStroke(fl, habNodes) }).
+			OnPointerLeave(func(dom.Event) { s.endStroke(fl, habNodes) })
 
 		floorCard.Key(fmt.Sprintf("floor-s2-%d-%s-%dx%d", s.boardGen, fl.ID, root.Cols, root.Rows)).
-			Child(fHeader, numberedBoardFrame(root.Cols, root.Rows, board))
+			Child(fHeader, numberedBoardFrame(root.Cols, root.Rows, board), fFooter)
 
 		cards = append(cards, floorCard)
 	}
@@ -664,13 +909,42 @@ func (s *Stage2Espacios) applyGroupMove(fl *FloorData, dRow, dCol int) {
 	s.repaintDraft()
 }
 
-func (s *Stage2Espacios) endStroke(fl *FloorData) {
+func (s *Stage2Espacios) endStroke(fl *FloorData, habNodes *dom.SignalNodes) {
 	kind := s.dragKind
 	if kind == dragNone {
 		return
 	}
 	s.dragKind = dragNone
 	switch kind {
+	case dragPlanRect:
+		s.drag.marqueeOn = false
+		changed := false
+		blocked := false
+		s.drag.forEachMarquee(func(r, c int) {
+			coord := FormatCell(r, c)
+			has := CellInList(fl.HabitableCells, coord)
+			if s.dragMode {
+				if !has {
+					fl.HabitableCells = AddCell(fl.HabitableCells, coord)
+					changed = true
+				}
+			} else if has {
+				if FindRoomByCell(s.Root.Rooms, fl.ID, coord) != nil {
+					blocked = true
+					return
+				}
+				fl.HabitableCells = RemoveCell(fl.HabitableCells, coord)
+				changed = true
+			}
+		})
+		if changed {
+			habNodes.Set(rectElements(fl.HabitableCells, s.habStyle()))
+			s.Root.saveFloor(*fl)
+		}
+		if blocked {
+			s.Root.notify(msgtype.Info, lang.Translate("Move or remove spaces before trimming that area.").String())
+		}
+		s.repaintDraft()
 	case dragMarquee:
 		s.drag.marqueeOn = false
 		s.selectedIDs = nil
@@ -712,6 +986,19 @@ func (s *Stage2Espacios) endStroke(fl *FloorData) {
 			s.repaintDraft()
 		}
 	case dragPaint:
+		s.drag.marqueeOn = false
+		s.drag.forEachMarquee(func(r, c int) {
+			coord := FormatCell(r, c)
+			if !CellInList(fl.HabitableCells, coord) || s.otherRoom(fl.ID, coord) != nil {
+				return
+			}
+			has := CellInList(s.DraftCells, coord)
+			if s.dragMode && !has {
+				s.DraftCells = AddCell(s.DraftCells, coord)
+			} else if !s.dragMode && has && len(s.DraftCells) > 1 {
+				s.DraftCells = RemoveCell(s.DraftCells, coord)
+			}
+		})
 		s.commit()
 		s.repaintDraft()
 	}
@@ -848,8 +1135,11 @@ func (s *Stage2Espacios) askDelete(rm RoomData) {
 	s.confirm.Open()
 }
 
-// formPanels es la columna lateral: el panel del espacio y la lista de desactivados (D21).
+// formPanels es la columna lateral: el panel del modo activo y, en Espacios, la lista de desactivados (D21).
 func (s *Stage2Espacios) formPanels() []*dom.Element {
+	if s.editingPlan {
+		return []*dom.Element{s.buildForm()}
+	}
 	return []*dom.Element{s.buildForm(), s.inactivePanel()}
 }
 

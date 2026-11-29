@@ -1,14 +1,13 @@
 package ui
 
-import "webtyp.com/fmt"
-
 // Nombres estables de los controles del mapa (atributo name) y la clase de su tablero: con ellos una historia de
 // usuario (stories) toca la pantalla como una persona, sin depender del texto ni del orden de los elementos.
 const (
-	ButtonConfigureMap = "room-configure-map"   // «⚙ Configurar mapa» en «Operación»
-	ButtonAddFloor     = "room-add-floor"       // «+ Agregar piso» en «Planta»
-	ButtonAssignShift  = "room-assign-shift"    // «+ Asignar profesional» del espacio elegido en «Operación»
-	ButtonAddOccupant  = "room-add-occupant"    // «+ Agregar profesional» del panel de profesionales
+	ButtonConfigureMap  = "room-configure-map"   // «⚙ Configurar mapa» en «Operación»
+	ButtonModeSpaces    = "room-mode-spaces"     // selector de modo «Espacios» en «Planta y espacios»
+	ButtonModePlan      = "room-mode-plan"       // selector de modo «Planta» en «Planta y espacios»
+	ButtonAddFloor      = "room-add-floor"       // «+ Agregar piso» en «Planta»
+	ButtonAddOccupant   = "room-add-occupant"    // «+ Agregar profesional» del panel de profesionales
 	ButtonSaveAssign    = "room-save-assignment" // «Guardar» del diálogo de asignar
 	ButtonRemoveShift   = "room-remove-shift"    // «✕» para quitar un turno del espacio en «Operación»
 	ButtonEditShift     = "room-edit-shift"      // «Mover» para reubicar o ajustar un turno en «Operación»
@@ -23,7 +22,7 @@ const (
 	buttonPlacePrefix   = "room-place-"          // + tipo de equipo: el botón del catálogo (ButtonPlace)
 	buttonRoomPrefix    = "room-space-"          // + nombre del espacio: el espacio en «Operación» (ButtonRoom)
 	buttonAlertPrefix   = "room-alert-"          // + nombre del espacio: la alerta de solape en «Alertas» (ButtonAlert)
-	buttonSlotPrefix    = "room-slot-"           // + día y bloque: un bloque del diálogo de asignar (ButtonSlot)
+	buttonTypePrefix    = "room-type-"           // + tipo de espacio: el chip en «Planta y espacios» (ButtonRoomType)
 )
 
 // ClsBoard es la planta de un piso, en cualquiera de las cuatro etapas: se toca y se arrastra por posición.
@@ -48,13 +47,7 @@ func ButtonRoom(name string) string { return buttonRoomPrefix + name }
 // Ejemplo: admin.FindButton(ui.ButtonAlert("Box 1")).Click()
 func ButtonAlert(roomName string) string { return buttonAlertPrefix + roomName }
 
-// ButtonSlot es el nombre de un bloque del diálogo de asignar: día 1 (lunes) … 6 (sábado), afternoon = tarde.
+// ButtonRoomType es el nombre del chip de tipo de espacio en «Planta y espacios» (RoomTypeBox, RoomTypeStore, …).
 //
-// Ejemplo: admin.FindButton(ui.ButtonSlot(1, false)).Click()   // lunes en la mañana
-func ButtonSlot(day int, afternoon bool) string {
-	block := "morning"
-	if afternoon {
-		block = "afternoon"
-	}
-	return buttonSlotPrefix + fmt.Sprint(day) + "-" + block
-}
+// Ejemplo: admin.FindButton(ui.ButtonRoomType(ui.RoomTypeStore)).Click()
+func ButtonRoomType(roomType string) string { return buttonTypePrefix + roomType }
