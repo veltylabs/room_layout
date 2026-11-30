@@ -12,7 +12,7 @@ require (
 	webtyp.com/icons v0.0.45
 	webtyp.com/input v0.2.5
 	webtyp.com/lang v0.1.22
-	webtyp.com/layout v0.3.140
+	webtyp.com/layout v0.3.141
 	webtyp.com/model v0.2.27
 	webtyp.com/msgtype v0.1.2
 	webtyp.com/orm v0.12.42
