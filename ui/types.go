@@ -104,6 +104,7 @@ type ShiftData struct {
 	RoomID        string
 	OccupantID    string
 	OccupantLabel string
+	CategoryID    string
 	DayOfWeek     int // 1=Lunes .. 6=Sábado
 	StartHour     string
 	EndHour       string

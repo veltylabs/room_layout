@@ -241,6 +241,38 @@ func TestShift_DatedMustFitOpeningHours(t *testing.T) {
 	}
 }
 
+func TestShift_SupportRoomAllowsOutsidePublicHours(t *testing.T) {
+	env := newTestEnv("tenantA")
+	box := roomOf(t, env, "Box 1")
+	if err := call("u1", nil, env.mod, (&roomlayout.Room{}).ModelName(), model.Create, &crud.CreateArgs{
+		Records: []model.Model{&roomlayout.Room{
+			FloorId: box.FloorId, Name: "Caja", RoomType: "support", Cells: "2,1", IsActive: true,
+		}},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	rooms, _ := env.mod.ListRooms("tenantA", true)
+	var caja roomlayout.Room
+	for _, rm := range rooms {
+		if rm.Name == "Caja" {
+			caja = rm
+			break
+		}
+	}
+
+	date, _ := time.ParseDateUTC("2026-03-16")
+	env.hours.setBounds(date, time.DayLimits{Open: true, OpenMin: 480, CloseMin: 1050}) // 08:00 - 17:30
+
+	// Puesto de apoyo (Caja) puede operar antes de apertura o después de cierre público (OPERATING_HOURS D1).
+	if err := call("u1", nil, env.mod, "room_shift", model.Create, &crud.CreateArgs{
+		Records: []model.Model{&roomlayout.RoomShift{
+			RoomId: caja.Id, OccupantLabel: "Cajera", SpecificDate: date, StartMin: 1050, EndMin: 1110,
+		}},
+	}, nil); err != nil {
+		t.Fatalf("expected support room shift outside public hours to succeed, got %v", err)
+	}
+}
+
 func TestShift_UpdateMergesFields(t *testing.T) {
 	env := newTestEnv("tenantA")
 	r := roomOf(t, env, "R1")

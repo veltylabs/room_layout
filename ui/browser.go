@@ -2,11 +2,15 @@ package ui
 
 import (
 	roomlayout "github.com/veltylabs/room_layout"
+	"webtyp.com/crud"
 	"webtyp.com/dom"
+	"webtyp.com/events"
 	"webtyp.com/lang"
 	"webtyp.com/model"
 	"webtyp.com/view"
 )
+
+const entityBusinessHours = "business_hours"
 
 const (
 	descOccupancy lang.Text = "Who uses each room and when: place people in their rooms on the floor plans and see how full each one is. «Configure map» draws the floors, rooms and equipment."
@@ -47,6 +51,19 @@ func Screens(d view.BrowserDeps, steps Steps) []view.Screen {
 	focus := view.NewCardFocus()
 	focus.ShowPrimary()
 	occupancy.focus = focus
+	if d.Notices != nil {
+		reloadIfMounted := func(events.Event) {
+			if occupancy.VerSig != nil {
+				occupancy.reload()
+			}
+		}
+		if topic := crud.EntityChangedTopic(entityBusinessHours); topic != "" {
+			d.Notices.Subscribe(topic, reloadIfMounted)
+		}
+		if topic := crud.EntityChangedTopic((&roomlayout.RoomShift{}).ModelName()); topic != "" {
+			d.Notices.Subscribe(topic, reloadIfMounted)
+		}
+	}
 	return []view.Screen{{
 		ID:            OccupancyID,
 		Label:         labelOccupancy,

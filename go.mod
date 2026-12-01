@@ -3,8 +3,8 @@ module github.com/veltylabs/room_layout
 go 1.26.8
 
 require (
-	webtyp.com/components v0.8.81
-	webtyp.com/crud v0.0.20
+	webtyp.com/components v0.8.82
+	webtyp.com/crud v0.0.22
 	webtyp.com/ddl v0.0.59
 	webtyp.com/dom v0.13.34
 	webtyp.com/events v0.1.15
@@ -35,10 +35,10 @@ require (
 
 require (
 	webtyp.com/color v0.1.2 // indirect
-	webtyp.com/css v0.4.31
-	webtyp.com/fmt v1.0.4
+	webtyp.com/css v0.4.36
+	webtyp.com/fmt v1.0.5
 	webtyp.com/font v0.0.5 // indirect
 	webtyp.com/html v0.0.34
 	webtyp.com/json v0.5.40 // indirect
-	webtyp.com/view v0.6.97
+	webtyp.com/view v0.6.100
 )

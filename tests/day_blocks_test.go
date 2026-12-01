@@ -48,7 +48,7 @@ func TestDayBlocks_DefaultAndClinicHours(t *testing.T) {
 	if err := call("u1", nil, env.mod, "day_block_option", model.Read, &crud.ReadArgs{Limit: crud.MaxPage, Filter: &roomlayout.DayBlockOption{}}, &list); err != nil {
 		t.Fatalf("day_block_option read failed: %v", err)
 	}
-	if len(list) != 6 {
-		t.Fatalf("expected 6 days (Mon..Sat), got %d", len(list))
+	if len(list) != 7 {
+		t.Fatalf("expected 7 days (Sun..Sat), got %d", len(list))
 	}
 }

@@ -61,9 +61,6 @@ func (r *RootView) RenderCSS() *css.Stylesheet {
 		Part(PartAlertsList, style.Stack(style.Space2), style.Capped(style.ExtentMost), style.Scroll()).
 		Part(PartAlertDot, style.IconBox(style.IconSm), style.Round(style.RadiusFull), style.As(style.Danger)).
 		Part(PartGuide, style.Row(style.Space2), style.Pad(style.Space2), style.Round(style.RadiusMd), style.As(style.Highlight), style.FontSize(style.TextSm)).
-		Part(PartBoxBar, style.Row(style.Space1), style.OneLine(), style.Width(style.Content), style.As(style.Panel), style.Round(style.RadiusMd), style.Pad(style.Space1), style.Raise(style.Floating)).
-		Part(PartBoxBtn, style.Row(style.SpaceNone), style.CenterContent(), style.KeepSize(), style.Pad(style.Space1), style.Round(style.RadiusSm), style.As(style.Subtle), style.Interactive(style.Subtle)).
-		When(widget.Selected, PartBoxBtn, style.As(style.AccentInverse)).
 		Part(PartBoxIcon, style.IconBox(style.IconSm)).
 		Part(PartRoomLayer, style.Animate(style.MotionFast)).
 		When(widget.Receded, PartRoomLayer, style.Recede(style.Dim), style.PassThrough()).

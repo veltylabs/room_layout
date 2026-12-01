@@ -33,12 +33,11 @@ var readAll = &crud.ReadArgs{Limit: crud.MaxPage}
 // UseNotifier recibe los avisos de la plataforma: la app la llama al montar la pantalla.
 func (r *RootView) UseNotifier(n view.Notifier) { r.notifier = n }
 
-// savedAndReload confirma un guardado: avisa «Guardado» y relee.
+// savedAndReload confirma un guardado: avisa «Guardado» o error traducido (via view.NotifySave) y relee.
 func (r *RootView) savedAndReload(err error) {
-	if r.failed(err) {
+	if !view.NotifySave(r.notifier, err) {
 		return
 	}
-	r.notify(msgtype.Success, lang.Translate("Saved").String())
 	r.reload()
 }
 
@@ -132,7 +131,7 @@ func (r *RootView) failed(err error) bool {
 	if err == nil {
 		return false
 	}
-	r.notify(msgtype.Error, err.Error())
+	r.notify(msgtype.Error, view.ErrorMessage(err))
 	return true
 }
 
@@ -191,7 +190,7 @@ func (r *RootView) fillShifts(list roomlayout.RoomShiftList) {
 			continue
 		}
 		r.Shifts = append(r.Shifts, ShiftData{
-			ID: sh.Id, RoomID: sh.RoomId, OccupantID: sh.OccupantId, OccupantLabel: sh.OccupantLabel,
+			ID: sh.Id, RoomID: sh.RoomId, OccupantID: sh.OccupantId, OccupantLabel: sh.OccupantLabel, CategoryID: sh.CategoryId,
 			DayOfWeek: int(sh.DayOfWeek), StartHour: time.FormatMinutes(int(sh.StartMin)), EndHour: time.FormatMinutes(int(sh.EndMin)),
 			StartMin: sh.StartMin, EndMin: sh.EndMin,
 		})
@@ -216,15 +215,37 @@ func (r *RootView) updateShift(id, roomID string, dayOfWeek int, startMin, endMi
 		Record: &roomlayout.RoomShift{RoomId: roomID, DayOfWeek: int64(dayOfWeek), StartMin: startMin, EndMin: endMin},
 	}
 	r.caller.Call(operation(&roomlayout.RoomShift{}, model.Update), args, nil, func(err error) {
-		if r.failed(err) {
+		if !view.NotifySave(r.notifier, err) {
 			return
 		}
 		if onOK != nil {
 			onOK()
 		}
-		r.notify(msgtype.Success, lang.Translate("Saved").String())
 		r.reload()
 	})
+}
+
+// repeatShift duplica un turno semanal existente en los días destino elegidos y guarda en un lote atómico.
+func (r *RootView) repeatShift(sh ShiftData, targetDays []int) {
+	if len(targetDays) == 0 {
+		return
+	}
+	var batch []*roomlayout.RoomShift
+	for _, wd := range targetDays {
+		if wd == sh.DayOfWeek {
+			continue
+		}
+		batch = append(batch, &roomlayout.RoomShift{
+			RoomId:        sh.RoomID,
+			OccupantId:    sh.OccupantID,
+			OccupantLabel: sh.OccupantLabel,
+			CategoryId:    sh.CategoryID,
+			DayOfWeek:     int64(wd),
+			StartMin:      sh.StartMin,
+			EndMin:        sh.EndMin,
+		})
+	}
+	r.saveShifts(batch, nil)
 }
 
 func (r *RootView) floorOfRoom(roomID string) string {
@@ -592,7 +613,7 @@ func (r *RootView) dayBlock(day int) DayBlockData {
 		MorningEnd:     roomlayout.MorningEndMin,
 		AfternoonStart: roomlayout.AfternoonStartMin,
 		AfternoonEnd:   roomlayout.AfternoonEndMin,
-		IsOpen:         true,
+		IsOpen:         day != 0,
 	}
 }
 
@@ -608,13 +629,12 @@ func (r *RootView) saveShifts(shifts []*roomlayout.RoomShift, onOK func()) {
 	lister := view.NewCallerLister(r.caller, view.Ops{Module: roomlayout.ModelName, Page: view.Page{First: view.All}},
 		func() model.TableSlice { return &roomlayout.RoomShiftList{} })
 	lister.(view.Saver).Save(recs, func(err error) {
-		if r.failed(err) {
+		if !view.NotifySave(r.notifier, err) {
 			return
 		}
 		if onOK != nil {
 			onOK()
 		}
-		r.notify(msgtype.Success, lang.Translate("Saved").String())
 		r.reload()
 	})
 }

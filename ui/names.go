@@ -48,20 +48,62 @@ func (r *RootView) shiftConflicts() []roomlayout.ShiftConflict {
 	return roomlayout.ShiftConflicts(list)
 }
 
-// hasConflict dice si el espacio tiene turnos que se pisan.
+// outOfHoursShifts devuelve los turnos de espacios con agenda clínica que quedaron fuera del horario
+// de atención vigente (p. ej. tras recortar apertura/cierre o cerrar un día en business_calendar; D1, D2).
+func (r *RootView) outOfHoursShifts() []ShiftData {
+	var out []ShiftData
+	for _, sh := range r.Shifts {
+		var rm *RoomData
+		for i := range r.Rooms {
+			if r.Rooms[i].ID == sh.RoomID {
+				rm = &r.Rooms[i]
+				break
+			}
+		}
+		if rm == nil || !r.roomHasAgenda(rm) {
+			continue
+		}
+		b := r.dayBlock(sh.DayOfWeek)
+		if !b.IsOpen {
+			out = append(out, sh)
+			continue
+		}
+		openMin := b.MorningStart
+		closeMin := b.AfternoonEnd
+		if closeMin <= openMin {
+			closeMin = b.MorningEnd
+		}
+		if closeMin <= openMin || sh.StartMin < openMin || sh.EndMin > closeMin {
+			out = append(out, sh)
+		}
+	}
+	return out
+}
+
+// hasConflict dice si el espacio tiene turnos que se pisan o fuera de horario de atención.
 func (r *RootView) hasConflict(roomID string) bool {
 	for _, c := range r.shiftConflicts() {
 		if c.RoomId == roomID {
 			return true
 		}
 	}
+	for _, sh := range r.outOfHoursShifts() {
+		if sh.RoomID == roomID {
+			return true
+		}
+	}
 	return false
 }
 
-// shiftInConflict dice si un turno concreto participa en algún choque activo.
+// shiftInConflict dice si un turno concreto participa en algún choque activo o queda fuera de horario.
 func (r *RootView) shiftInConflict(shiftID string) bool {
 	for _, c := range r.shiftConflicts() {
 		if c.First.Id == shiftID || c.Second.Id == shiftID {
+			return true
+		}
+	}
+	for _, sh := range r.outOfHoursShifts() {
+		if sh.ID == shiftID {
 			return true
 		}
 	}

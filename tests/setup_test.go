@@ -86,6 +86,9 @@ func (f *fakeHours) DayLimits(date time.Unix) (time.DayLimits, error) {
 			return b.hours, nil
 		}
 	}
+	if time.WeekdayUTC(date) == 0 {
+		return time.DayLimits{Open: false}, nil
+	}
 	return time.DayLimits{Open: true, OpenMin: 480, CloseMin: 1200}, nil // 08:00 - 20:00
 }
 

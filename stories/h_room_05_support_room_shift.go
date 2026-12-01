@@ -48,7 +48,7 @@ var SupportRoomShiftWithoutSpecialty = apptest.Story[Given]{
 
 		// En Operación: el espacio de apoyo no suma bloques clínicos (Occupancy 0%) y permite asignar el turno
 		// arrastrando en weekgrid sin especialidad médica.
-		admin.Find(clsStep).Nth(stepOperation).Click()
+		admin.FindButton(ui.ButtonBackToSummary).Click() // «Operación»: el pie de «Configurar mapa» vuelve a ella
 		admin.ExpectPageText("Occupancy 0%")
 		admin.Find(selectsearch.ClsSsHeader).Click()
 		admin.Find(selectsearch.ClsSsOption).WithText(cashierName).Click()

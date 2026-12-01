@@ -32,7 +32,7 @@ var ResolveOverlapInDashboard = apptest.Story[Given]{
 		admin.ExpectPageText("Spaces: 1")
 		admin.Find(ui.ClsBoard).DragThrough(apptest.Point{X: 0.5, Y: 0.1}, apptest.Point{X: 0.75, Y: 0.3})
 		admin.ExpectPageText("Spaces: 2")
-		admin.Find(clsStep).Nth(stepOperation).Click()
+		admin.FindButton(ui.ButtonBackToSummary).Click() // «Operación»: el pie de «Configurar mapa» vuelve a ella
 		assignMorningMonday(admin, doc1Name, firstRoom)
 
 		// Llega un segundo turno superpuesto en Box 1 por importación (ImportShift, D15).

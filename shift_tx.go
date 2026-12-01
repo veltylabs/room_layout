@@ -110,13 +110,31 @@ func (m *Module) checkShiftRules(tx crud.Tx, tenantID string, s *RoomShift, reje
 		return ErrOccupantRequired
 	}
 
-	if s.SpecificDate > 0 {
+	// Dos capas (OPERATING_HOURS D1): solo los espacios con agenda clínica se acotan al horario de atención al público;
+	// puestos de apoyo (Caja, Esterilización) y compartidos operan según jornada del personal sin tope público.
+	if s.SpecificDate > 0 && roomHasClinicalAgenda(tx, room) {
 		if err := m.checkOpen(s.SpecificDate, s.StartMin, s.EndMin); err != nil {
 			return err
 		}
 	}
 	s.IsActive = true
 	return m.checkOverlap(tx, *s, rejectRoomOverlap)
+}
+
+// roomHasClinicalAgenda indica si un espacio atiende público por agenda clínica (box siempre; arrendado solo con
+// artefacto agenda; apoyo y compartido nunca).
+func roomHasClinicalAgenda(tx crud.Tx, room Room) bool {
+	switch room.RoomType {
+	case "", "box":
+		return true
+	case "leased":
+		_, found, err := firstRow(tx, func() model.Model { return &RoomArtifact{} },
+			storage.Eq(RoomArtifact_.RoomId, room.Id),
+			storage.Eq(RoomArtifact_.Kind, "agenda"))
+		return err == nil && found
+	default:
+		return false
+	}
 }
 
 // ensureRoomHasCategory habilita la categoría en la sala si todavía no la tenía, dentro de la misma transacción (D8).

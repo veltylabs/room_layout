@@ -96,10 +96,14 @@ func (r *RootView) roomOutlines(floorID, except string, g gridLayout, name strin
 // roomPerimeterSVG dibuja ÚNICAMENTE el borde exterior de un espacio en 1 solo <svg>, sin líneas
 // internas cuando el espacio tiene forma de L o varios rectángulos.
 func roomPerimeterSVG(coords []string, cols, rows int, stroke string, zIndex int) *dom.Element {
-	return roomPerimeterSVGStyled(coords, cols, rows, stroke, zIndex, "")
+	return perimeterSVG(coords, cols, rows, stroke, "2.5", zIndex, "")
 }
 
 func roomPerimeterSVGStyled(coords []string, cols, rows int, stroke string, zIndex int, dash string) *dom.Element {
+	return perimeterSVG(coords, cols, rows, stroke, "2.5", zIndex, dash)
+}
+
+func perimeterSVG(coords []string, cols, rows int, stroke, strokeWidth string, zIndex int, dash string) *dom.Element {
 	cells := parseCells(coords)
 	if len(cells) == 0 || cols <= 0 || rows <= 0 {
 		return nil
@@ -136,7 +140,7 @@ func roomPerimeterSVGStyled(coords []string, cols, rows int, stroke string, zInd
 		Attr("d", d).
 		Attr("fill", "none").
 		Attr("stroke", stroke).
-		Attr("stroke-width", "2.5").
+		Attr("stroke-width", strokeWidth).
 		Attr("vector-effect", "non-scaling-stroke").
 		Attr("stroke-linecap", "square")
 	if dash != "" {
@@ -152,11 +156,12 @@ func roomPerimeterSVGStyled(coords []string, cols, rows int, stroke string, zInd
 }
 
 const (
-	planFree   = "background: var(--color-surface);"
-	planBox    = "background: var(--color-selection);"
-	planShared = "background: var(--color-surface-sunken);"
-	planStore  = "background: var(--color-accent-wash);"
-	planLeased = "background: repeating-linear-gradient(45deg, var(--color-selection) 0 6px, var(--color-surface-sunken) 6px 12px);" // arrendado: rayado (D17)
+	habRectStyle = "background: var(--color-primary); pointer-events: none;"
+	planFree     = "background: var(--color-background);"
+	planBox      = "background: var(--color-selection);"
+	planShared   = "background: var(--color-surface-sunken);"
+	planStore    = "background: var(--color-accent-wash);"
+	planLeased   = "background: repeating-linear-gradient(45deg, var(--color-selection) 0 6px, var(--color-surface-sunken) 6px 12px);" // arrendado: rayado (D17)
 )
 
 // bestRoomRect encuentra el rectángulo inscrito de mayor área dentro de un espacio (y en empate, el más ancho).
@@ -289,16 +294,24 @@ func roomFill(roomType string) string {
 	return planBox
 }
 
-// floorSurfaceRects dibuja el fondo habitable y el relleno de cada espacio usando los rectángulos mínimos
-// de roomlayout.Rects en lugar de crear un nodo DOM por celda.
-func floorSurfaceRects(fl *FloorData, rooms []RoomData, exceptRoomID string, g gridLayout) []*dom.Element {
-	var out []*dom.Element
-	for _, rc := range roomlayout.Rects(parseCells(fl.HabitableCells)) {
-		place := fmt.Sprintf("grid-row: %d / span %d; grid-column: %d / span %d; ", rc.Row+g.offset, rc.H, rc.Col+g.offset, rc.W)
-		el := html.Div().Attr("aria-hidden", "true")
-		applyStyle(el, place+planFree+" pointer-events: none;")
-		out = append(out, el)
+// floorHabitableElements dibuja la silueta habitable de un piso: en modo Planta usa relleno primario,
+// y en Espacios, Equipamiento y Operación usa fondo libre (var(--color-background)) con contorno tenue
+// (var(--color-outline)) para que las salas se ubiquen dentro del edificio y nunca queden flotando.
+func floorHabitableElements(cells []string, cols, rows int, editingPlan bool) []*dom.Element {
+	if editingPlan {
+		return rectElements(cells, habRectStyle)
 	}
+	out := rectElements(cells, planFree+" pointer-events: none;")
+	if perim := perimeterSVG(cells, cols, rows, "var(--color-outline)", "1.5", 1, ""); perim != nil {
+		out = append(out, perim)
+	}
+	return out
+}
+
+// floorSurfaceRects dibuja el fondo habitable (con su contorno tenue) y el relleno de cada espacio usando
+// los rectángulos mínimos de roomlayout.Rects en lugar de crear un nodo DOM por celda.
+func floorSurfaceRects(fl *FloorData, rooms []RoomData, exceptRoomID string, cols, rows int, g gridLayout) []*dom.Element {
+	out := floorHabitableElements(fl.HabitableCells, cols, rows, false)
 	for i := range rooms {
 		rm := &rooms[i]
 		if rm.FloorID != fl.ID || rm.ID == exceptRoomID {

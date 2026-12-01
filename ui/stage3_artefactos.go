@@ -204,7 +204,7 @@ func (s *Stage3Artefactos) buildFloorCards() []*dom.Element {
 
 		gridStyle := boardGridStyle(root.Cols, root.Rows, false) + " cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;"
 		gridEl := applyStyle(html.Div().Class("grid", clsBoard), gridStyle)
-		for _, rect := range floorSurfaceRects(fl, root.Rooms, "", plain) {
+		for _, rect := range floorSurfaceRects(fl, root.Rooms, "", root.Cols, root.Rows, plain) {
 			gridEl.Child(rect)
 		}
 		for _, outline := range root.roomOutlines(fl.ID, "", plain, nameTop) {

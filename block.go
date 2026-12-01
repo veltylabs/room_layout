@@ -20,6 +20,9 @@ const daySeconds = 24 * 60 * 60
 // clínica (D9). Sin HoursReader devuelve el horario por defecto (09–13 y 14–18, abierto).
 func DayBlocks(hours HoursReader, zone time.Zone, now time.Nano, weekday int) (mStart, mEnd, aStart, aEnd int64, open bool, err error) {
 	if hours == nil {
+		if weekday == 0 {
+			return 0, 0, 0, 0, false, nil
+		}
 		return MorningStartMin, MorningEndMin, AfternoonStartMin, AfternoonEndMin, true, nil
 	}
 	today, err := time.ParseDateUTC(zone.Date(now.Unix()))

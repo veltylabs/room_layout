@@ -237,7 +237,7 @@ func (r *RootView) Badge() *countbadge.CountBadge {
 }
 
 func (r *RootView) alertCount() int {
-	n := len(r.shiftConflicts())
+	n := len(r.shiftConflicts()) + len(r.outOfHoursShifts())
 	for _, art := range r.Artifacts {
 		if art.Status != StatusOk {
 			n++

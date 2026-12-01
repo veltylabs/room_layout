@@ -24,6 +24,7 @@
 | [TestShift_OccupantRules](../tests/shift_rules_test.go) | Exige ocupante válido mediante identificador o etiqueta textual. |
 | [TestShift_OverlapRejected](../tests/shift_rules_test.go) | Rechazo de turnos solapados en horario para la misma sala o el mismo ocupante. |
 | [TestShift_DatedMustFitOpeningHours](../tests/shift_rules_test.go) | Turno con fecha específica debe estar dentro del horario de apertura del establecimiento. |
+| [TestShift_SupportRoomAllowsOutsidePublicHours](../tests/shift_rules_test.go) | Puesto de apoyo (ej. Caja) puede registrar turnos fuera del horario de atención al público (D1). |
 | [TestShift_UpdateMergesFields](../tests/shift_rules_test.go) | Actualización de turno modifica únicamente los campos enviados y preserva el resto. |
 | [TestShift_UpdateRoomChecksTheTarget](../tests/shift_rules_test.go) | Cambiar de sala un turno valida que la sala destino soporte la categoría. |
 | [TestShift_DeleteRemovesItsCancellations](../tests/shift_rules_test.go) | Eliminar un turno elimina en cascada las cancelaciones de sus ocurrencias. |
@@ -94,3 +95,5 @@
 | [TestOwnRecords_SeesOnlyOwnRoomsAndShifts](../tests/own_records_test.go) | En SeesOwnRecords el profesional ve solo los espacios con turno propio, sus turnos y su propia opción de ocupante; sin vínculo falla cerrado (D16). |
 | [TestOwnRecords_WritesOnlyOwnShifts](../tests/own_records_test.go) | En SeesOwnRecords el profesional crea, cambia y borra solo sus turnos y se rechazan los ajenos; manager ve todo (D16). |
 | [TestMap_OperationToolbarUpdatesAfterReload](../tests/map_data_test.go) | Al terminar reload() en Operación, la barra superior actualiza ocupación (%) y bloques libres con los datos reales del servidor. |
+| [TestStages_BuildingContour](../tests/stage_rerender_test.go) | Al cambiar de etapa o redibujar, el contorno del edificio se preserva sin perder el estado del plano. |
+| [TestShift_SupportRoomAllowsOutsidePublicHours](../tests/shift_rules_test.go) | Un puesto de apoyo (`RoomTypeSupport`) permite turnos fuera del horario público de atención (D1). |

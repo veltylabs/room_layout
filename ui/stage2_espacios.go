@@ -2,6 +2,7 @@ package ui
 
 import (
 	roomlayout "github.com/veltylabs/room_layout"
+	"webtyp.com/components/floatbar"
 	"webtyp.com/components/modaldialog"
 	"webtyp.com/dom"
 	"webtyp.com/fmt"
@@ -27,7 +28,6 @@ const (
 )
 
 const (
-	habRectStyle     = "background: var(--color-primary); pointer-events: none;"
 	roomsSubgridBase = "grid-row: 1 / -1; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; z-index: 2; pointer-events: none;"
 )
 
@@ -102,11 +102,8 @@ func (s *Stage2Espacios) helpText() string {
 	return lang.Translate("Touch a space to move or edit it. Drag a rectangle on free cells to create a new space.").String()
 }
 
-func (s *Stage2Espacios) habStyle() string {
-	if s.editingPlan {
-		return habRectStyle
-	}
-	return planFree + " pointer-events: none;"
+func (s *Stage2Espacios) habElements(cells []string) []*dom.Element {
+	return floorHabitableElements(cells, s.Root.Cols, s.Root.Rows, s.editingPlan)
 }
 
 func (s *Stage2Espacios) setMode(plan bool) {
@@ -430,7 +427,7 @@ func (s *Stage2Espacios) floorFooterElements(fl *FloorData, habNodes *dom.Signal
 				}
 				if len(kept) != len(fl.HabitableCells) {
 					fl.HabitableCells = kept
-					habNodes.Set(rectElements(fl.HabitableCells, s.habStyle()))
+					habNodes.Set(s.habElements(fl.HabitableCells))
 					s.Root.saveFloor(*fl)
 				}
 				if blocked {
@@ -445,10 +442,9 @@ func (s *Stage2Espacios) refresh() {
 	if s.countNode != nil {
 		s.countNode.Set(s.spacesCountText())
 	}
-	habSt := s.habStyle()
 	for _, fl := range s.floors {
 		if data := s.floorByID(fl.floorID); data != nil {
-			fl.hab.Set(rectElements(data.HabitableCells, habSt))
+			fl.hab.Set(s.habElements(data.HabitableCells))
 			fl.header.Set(s.floorHeaderElements(data))
 			fl.footer.Set(s.floorFooterElements(data, fl.hab))
 		}
@@ -574,44 +570,46 @@ func (s *Stage2Espacios) boxContextBar(coords []string) *dom.Element {
 		}
 	}
 
-	mkBtn := func(iconID string, title lang.Text, active bool, fn func()) *dom.Element {
-		btn := html.Button().Class(clsBoxBtn).Attr("type", "button").
-			Attr("title", lang.Translate(title).String()).
-			Attr("aria-label", lang.Translate(title).String()).
-			Child(svg.Icon(iconID).Render(clsBoxIcon)).
-			OnPointerDown(func(e dom.Event) { e.StopPropagation() }).
-			OnClick(func(e dom.Event) {
-				e.StopPropagation()
-				fn()
-			})
-		if active {
-			btn.SetState(widget.Selected)
-		}
-		return btn
-	}
-
-	bar := html.Div().Class(clsBoxBar).
-		OnPointerDown(func(e dom.Event) { e.StopPropagation() }).
-		Child(
-			mkBtn(iconMove, "Move", s.Tool == toolMove, func() {
+	actions := []floatbar.Action{
+		{
+			Label:  lang.Translate("Move").String(),
+			Icon:   svg.Icon(iconMove),
+			Active: s.Tool == toolMove,
+			OnClick: func() {
 				s.Tool = toolMove
 				s.repaintDraft()
-			}),
-			mkBtn(iconEdit, "Edit cells", s.Tool == toolEdit, func() {
+			},
+		},
+		{
+			Label:  lang.Translate("Edit cells").String(),
+			Icon:   svg.Icon(iconEdit),
+			Active: s.Tool == toolEdit,
+			OnClick: func() {
 				s.Tool = toolEdit
 				s.repaintDraft()
-			}),
-			mkBtn(iconMulti, "Select multiple", s.Tool == toolMulti, func() {
+			},
+		},
+		{
+			Label:  lang.Translate("Select multiple").String(),
+			Icon:   svg.Icon(iconMulti),
+			Active: s.Tool == toolMulti,
+			OnClick: func() {
 				s.Tool = toolMulti
 				s.repaintDraft()
-			}),
-		)
+			},
+		},
+	}
 	if s.EditingID != "" && len(s.selectedIDs) <= 1 {
 		delID, delName := s.EditingID, s.DraftName
-		bar.Child(mkBtn(iconTrash, "Delete", false, func() {
-			s.askDelete(RoomData{ID: delID, Name: delName})
-		}))
+		actions = append(actions, floatbar.Action{
+			Label: lang.Translate("Delete").String(),
+			Icon:  svg.Icon(iconTrash),
+			OnClick: func() {
+				s.askDelete(RoomData{ID: delID, Name: delName})
+			},
+		})
 	}
+	bar := (&floatbar.FloatBar{Actions: actions}).Render()
 
 	// Posición en porcentaje sobre el tablero: encima del box (o debajo si está pegado arriba).
 	leftPct := float64(minC-1+maxC) / 2.0 / float64(s.Root.Cols) * 100.0
@@ -701,7 +699,6 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 	s.boardCols, s.boardRows = root.Cols, root.Rows
 	var cards []*dom.Element
 	s.floors = s.floors[:0]
-	habSt := s.habStyle()
 
 	for _, i := range root.shownFloors() {
 		fl := &root.Floors[i]
@@ -711,7 +708,7 @@ func (s *Stage2Espacios) buildFloorCards() []*dom.Element {
 		headerNodes := dom.NewNodes(s.floorHeaderElements(fl)...)
 		fHeader := html.Div().Class(clsFloorHeader).BindChildren(headerNodes)
 
-		habNodes := dom.NewNodes(rectElements(fl.HabitableCells, habSt)...)
+		habNodes := dom.NewNodes(s.habElements(fl.HabitableCells)...)
 		roomsNodes := dom.NewNodes(s.savedRoomElements(fl.ID)...)
 		var initDraft []*dom.Element
 		if root.isActiveFloor(fl.ID) {
@@ -938,7 +935,7 @@ func (s *Stage2Espacios) endStroke(fl *FloorData, habNodes *dom.SignalNodes) {
 			}
 		})
 		if changed {
-			habNodes.Set(rectElements(fl.HabitableCells, s.habStyle()))
+			habNodes.Set(s.habElements(fl.HabitableCells))
 			s.Root.saveFloor(*fl)
 		}
 		if blocked {

@@ -184,9 +184,11 @@ func (s *Stage4Operacion) buildGuide() *dom.Element {
 	)
 }
 
+var weekDayOrder = []int{1, 2, 3, 4, 5, 6, 0}
+
 func (s *Stage4Operacion) roomOccupancyBlocks(roomID string) (total, occupied int) {
 	root := s.Root
-	for d := 1; d <= 6; d++ {
+	for _, d := range weekDayOrder {
 		b := root.dayBlock(d)
 		if !b.IsOpen {
 			continue
@@ -236,7 +238,7 @@ func (s *Stage4Operacion) buildFloorCards() []*dom.Element {
 			)
 
 		gridEl := applyStyle(html.Div().Class("grid", clsBoard), boardGridStyle(root.Cols, root.Rows, false))
-		for _, rect := range floorSurfaceRects(fl, root.Rooms, "", plain) {
+		for _, rect := range floorSurfaceRects(fl, root.Rooms, "", root.Cols, root.Rows, plain) {
 			gridEl.Child(rect)
 		}
 
@@ -359,9 +361,9 @@ func (s *Stage4Operacion) renderRoomDetailPanel(room *RoomData) *dom.Element {
 
 	// Grilla horaria semanal estándar (webtyp/components/weekgrid, D22): columnas de días abiertos y franjas
 	// reales por hora; arrastrar mueve/ajusta bordes, tocar abre el diálogo para mover de sala o quitar.
-	dayShort := []string{"", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"}
+	dayShort := []string{"Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"}
 	var days []weekgrid.Day
-	for d := 1; d <= 6; d++ {
+	for _, d := range weekDayOrder {
 		b := root.dayBlock(d)
 		if !b.IsOpen {
 			continue
@@ -398,15 +400,26 @@ func (s *Stage4Operacion) renderRoomDetailPanel(room *RoomData) *dom.Element {
 
 	rmCopy := *room
 	wg := &weekgrid.WeekGrid{
-		Days:           days,
-		Bands:          bands,
-		StepMin:        30,
-		BandButtonName: ButtonEditShift,
+		Days:               days,
+		Bands:              bands,
+		StepMin:            30,
+		DefaultDurationMin: 180,
+		BandButtonName:     ButtonEditShift,
+		DeleteButtonName:   ButtonRemoveShift,
+		MoveIcon:           svg.Icon(iconMove),
 		OnChange: func(id string, day, startMin, endMin int) {
 			root.updateShift(id, rmCopy.ID, day, int64(startMin), int64(endMin), nil)
 		},
 		OnCreate: func(day, startMin, endMin int) {
 			s.onCreateRange(&rmCopy, day, int64(startMin), int64(endMin))
+		},
+		OnRepeat: func(b weekgrid.Band, targetDays []int) {
+			for _, sh := range root.Shifts {
+				if sh.ID == b.ID {
+					root.repeatShift(sh, targetDays)
+					return
+				}
+			}
 		},
 		OnTap: func(b weekgrid.Band) {
 			for _, sh := range root.Shifts {
@@ -415,6 +428,9 @@ func (s *Stage4Operacion) renderRoomDetailPanel(room *RoomData) *dom.Element {
 					return
 				}
 			}
+		},
+		OnDelete: func(b weekgrid.Band) {
+			root.deleteShift(b.ID)
 		},
 	}
 
@@ -512,7 +528,7 @@ func (s *Stage4Operacion) renderEditShiftBody() {
 
 	daySel := dom.NewElement("select").Class(clsInput).Attr("name", FieldEditShiftDay).
 		OnChange(func(e dom.Event) { s.editShiftDay = ParsePositiveInt(e.TargetValue()) })
-	for d := 1; d <= 6; d++ {
+	for _, d := range weekDayOrder {
 		opt := html.Option(fmt.Sprint(d), lang.Translate(string(dayOfWeekName(d))).String())
 		if d == s.editShiftDay {
 			opt.Attr("selected", "")
@@ -809,6 +825,19 @@ func (s *Stage4Operacion) renderAlertsPanel() *dom.Element {
 			ID:          key,
 			Label:       rName + " · " + when,
 			Description: c.First.OccupantLabel + " / " + c.Second.OccupantLabel,
+			Tone:        "danger",
+		})
+	}
+	for i, sh := range root.outOfHoursShifts() {
+		rName := root.roomName(sh.RoomID)
+		when := lang.Translate(string(dayOfWeekName(sh.DayOfWeek))).String() + " " +
+			time.FormatMinutes(int(sh.StartMin)) + "–" + time.FormatMinutes(int(sh.EndMin))
+		key := fmt.Sprintf("ooh-%d-%s", i, sh.RoomID)
+		targets = append(targets, alertTarget{key: key, roomID: sh.RoomID})
+		items = append(items, model.Item{
+			ID:          key,
+			Label:       rName + " · " + when + " · " + lang.Translate("Outside opening hours").String(),
+			Description: sh.OccupantLabel,
 			Tone:        "danger",
 		})
 	}

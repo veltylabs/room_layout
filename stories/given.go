@@ -12,11 +12,11 @@ import (
 	"webtyp.com/components/weekgrid"
 )
 
-// Etapas del indicador de pasos de «Configurar mapa», en su orden (D23).
+// Etapas del indicador de pasos de «Configurar mapa», en su orden (D23). «Operación» no es un paso: se vuelve a
+// ella con el botón del pie (ui.ButtonBackToSummary).
 const (
 	stepPlanSpaces = iota
 	stepEquipment
-	stepOperation
 )
 
 // firstRoom y secondRoom son los nombres que «Espacios» propone al dibujar los dos primeros boxes.
@@ -83,7 +83,7 @@ func setupTwoDoctorsInTwoBoxes(admin *apptest.Session, g Given, doc1RUT, doc1Nam
 	admin.ChooseOption(ui.FieldDeviceID, 1)
 
 	// Operación: Dra. Ana Rojas en Box 1, Dr. Carlos Soto en Box 2.
-	admin.Find(clsStep).Nth(stepOperation).Click()
+	admin.FindButton(ui.ButtonBackToSummary).Click() // «Operación»: el pie de «Configurar mapa» vuelve a ella
 	assignMorningMonday(admin, doc1Name, firstRoom)
 	assignMorningMonday(admin, doc2Name, secondRoom)
 }
@@ -128,7 +128,7 @@ func GiveRoomWithThisPC(admin *apptest.Session, occupantName string) {
 	admin.ChooseOption(ui.FieldDeviceID, 1)                         // 0 es «Sin vincular»
 
 	// Operación: el profesional, su box y arrastrar una franja en weekgrid (única forma, D22).
-	admin.Find(clsStep).Nth(stepOperation).Click()
+	admin.FindButton(ui.ButtonBackToSummary).Click() // «Operación»: el pie de «Configurar mapa» vuelve a ella
 	admin.Find(selectsearch.ClsSsHeader).Click() // el encabezado abre la lista (el toggle es una casilla oculta)
 	admin.Find(selectsearch.ClsSsOption).WithText(occupantName).Click()
 	admin.FindButton(ui.ButtonRoom(firstRoom)).Click()
