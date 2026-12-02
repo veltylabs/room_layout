@@ -12,11 +12,11 @@ require (
 	webtyp.com/icons v0.0.46
 	webtyp.com/input v0.2.5
 	webtyp.com/lang v0.1.24
-	webtyp.com/layout v0.3.147
+	webtyp.com/layout v0.3.149
 	webtyp.com/model v0.2.29
 	webtyp.com/msgtype v0.1.2
 	webtyp.com/orm v0.12.42
-	webtyp.com/router v0.5.11
+	webtyp.com/router v0.5.14
 	webtyp.com/storage v0.2.8
 	webtyp.com/svg v0.3.43
 	webtyp.com/time v0.6.7
@@ -40,5 +40,5 @@ require (
 	webtyp.com/font v0.0.5 // indirect
 	webtyp.com/html v0.0.34
 	webtyp.com/json v0.5.40 // indirect
-	webtyp.com/view v0.6.100
+	webtyp.com/view v0.6.101
 )
