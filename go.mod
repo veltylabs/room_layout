@@ -3,7 +3,7 @@ module github.com/veltylabs/room_layout
 go 1.26.8
 
 require (
-	webtyp.com/components v0.8.83
+	webtyp.com/components v0.8.84
 	webtyp.com/crud v0.0.22
 	webtyp.com/ddl v0.0.59
 	webtyp.com/dom v0.13.34
