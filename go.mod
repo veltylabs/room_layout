@@ -35,7 +35,7 @@ require (
 
 require (
 	webtyp.com/color v0.1.2 // indirect
-	webtyp.com/css v0.4.36
+	webtyp.com/css v0.4.37
 	webtyp.com/fmt v1.0.5
 	webtyp.com/font v0.0.5 // indirect
 	webtyp.com/html v0.0.34
