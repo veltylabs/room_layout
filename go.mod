@@ -9,10 +9,10 @@ require (
 	webtyp.com/dom v0.13.34
 	webtyp.com/events v0.1.15
 	webtyp.com/form v0.4.73
-	webtyp.com/icons v0.0.45
+	webtyp.com/icons v0.0.46
 	webtyp.com/input v0.2.5
 	webtyp.com/lang v0.1.22
-	webtyp.com/layout v0.3.141
+	webtyp.com/layout v0.3.147
 	webtyp.com/model v0.2.27
 	webtyp.com/msgtype v0.1.2
 	webtyp.com/orm v0.12.42
