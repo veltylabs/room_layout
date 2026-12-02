@@ -5,10 +5,10 @@ go 1.27.4
 replace github.com/veltylabs/room_layout => ../
 
 require (
-	github.com/veltylabs/room_layout v0.3.106
+	github.com/veltylabs/room_layout v0.3.107
 	webtyp.com/apptest v0.0.8
 	webtyp.com/components v0.8.84
-	webtyp.com/lang v0.1.22
+	webtyp.com/lang v0.1.24
 	webtyp.com/widget v0.6.58
 )
 
