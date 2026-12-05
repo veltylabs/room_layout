@@ -5,6 +5,8 @@ package stories
 import (
 	"github.com/veltylabs/room_layout/ui"
 	"webtyp.com/apptest"
+	"webtyp.com/components/targetlist"
+	"webtyp.com/components/weekgrid"
 	"webtyp.com/lang"
 )
 
@@ -43,10 +45,11 @@ var ResolveOverlapInDashboard = apptest.Story[Given]{
 		// Al reabrir «Ocupación», la alerta aparece en «Alertas»; tocarla abre Box 1 arriba del panel lateral.
 		admin.OpenHome()
 		admin.OpenScreen(ui.OccupancyID)
-		admin.FindButton(ui.ButtonAlert(firstRoom)).Click()
+		admin.Find(targetlist.NameTargetList.Class(targetlist.PartRow)).WithText(firstRoom).Click()
 
 		// Mueve uno de los turnos en conflicto a Box 2 desde el mismo tablero.
-		admin.FindButton(ui.ButtonEditShift).Click()
+		admin.FindButton(ui.ButtonEditShift).Click() // selecciona el turno: aparece su barra (mover, editar, quitar)
+		admin.FindButton(weekgrid.ButtonEdit).Click()
 		admin.ChooseOption(ui.FieldEditShiftRoom, 1) // 0 = Box 1, 1 = Box 2
 		admin.FindButton(ui.ButtonSaveEditShift).Click()
 

@@ -10,7 +10,7 @@ const (
 	ButtonAddOccupant   = "room-add-occupant"    // «+ Agregar profesional» del panel de profesionales
 	ButtonSaveAssign    = "room-save-assignment" // «Guardar» del diálogo de asignar
 	ButtonRemoveShift   = "room-remove-shift"    // «✕» para quitar un turno del espacio en «Operación»
-	ButtonEditShift     = "room-edit-shift"      // «Mover» para reubicar o ajustar un turno en «Operación»
+	ButtonEditShift     = "room-edit-shift"      // el turno en la grilla de «Operación»: tocarlo lo selecciona y muestra su barra (mover, editar, quitar)
 	ButtonSaveEditShift = "room-save-edit-shift" // «Guardar» del diálogo de mover/ajustar turno
 	ButtonEditSpace     = "room-edit-space"      // acceso directo a «Espacios» desde el detalle de una sala
 	ButtonBackToSummary = "room-back-summary"    // «←» para volver al resumen (Alertas + Profesionales) en «Operación»
@@ -21,7 +21,6 @@ const (
 	FieldEditShiftEnd   = "edit_shift_end"       // hora de término al ajustar un turno
 	buttonPlacePrefix   = "room-place-"          // + tipo de equipo: el botón del catálogo (ButtonPlace)
 	buttonRoomPrefix    = "room-space-"          // + nombre del espacio: el espacio en «Operación» (ButtonRoom)
-	buttonAlertPrefix   = "room-alert-"          // + nombre del espacio: la alerta de solape en «Alertas» (ButtonAlert)
 	buttonTypePrefix    = "room-type-"           // + tipo de espacio: el chip en «Planta y espacios» (ButtonRoomType)
 )
 
@@ -40,12 +39,6 @@ func ButtonPlace(kind string) string { return buttonPlacePrefix + kind }
 //
 // Ejemplo: admin.FindButton(ui.ButtonRoom("Box 1")).Click()
 func ButtonRoom(name string) string { return buttonRoomPrefix + name }
-
-// ButtonAlert es el nombre del botón de alerta de solape de un espacio en «Alertas»: tocarlo abre esa sala para
-// resolver el choque ahí mismo.
-//
-// Ejemplo: admin.FindButton(ui.ButtonAlert("Box 1")).Click()
-func ButtonAlert(roomName string) string { return buttonAlertPrefix + roomName }
 
 // ButtonRoomType es el nombre del chip de tipo de espacio en «Planta y espacios» (RoomTypeBox, RoomTypeStore, …).
 //
