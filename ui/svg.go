@@ -3,7 +3,7 @@
 package ui
 
 import (
-	"webtyp.com/icons/cog"
+	cog "webtyp.com/icons/cog/buildassets"
 	"webtyp.com/svg"
 	"webtyp.com/svg/sprite"
 )
