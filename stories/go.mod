@@ -5,7 +5,7 @@ go 1.27.4
 replace github.com/veltylabs/room_layout => ../
 
 require (
-	github.com/veltylabs/room_layout v0.3.117
+	github.com/veltylabs/room_layout v0.3.118
 	webtyp.com/apptest v0.0.10
 	webtyp.com/components v0.8.86
 	webtyp.com/lang v0.1.24
@@ -68,7 +68,7 @@ require (
 	webtyp.com/screenshot v0.0.2 // indirect
 	webtyp.com/securityevent v0.0.2 // indirect
 	webtyp.com/sitec v0.2.120 // indirect
-	webtyp.com/storage v0.2.8 // indirect
+	webtyp.com/storage v0.2.9 // indirect
 	webtyp.com/svg v0.3.45 // indirect
 	webtyp.com/time v0.6.8 // indirect
 	webtyp.com/tinygo v1.0.2 // indirect
