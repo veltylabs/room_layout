@@ -6,7 +6,7 @@ replace github.com/veltylabs/room_layout => ../
 
 require (
 	github.com/veltylabs/room_layout v0.3.147
-	webtyp.com/apptest v0.0.11
+	webtyp.com/apptest v0.0.12
 	webtyp.com/components v0.8.95
 	webtyp.com/lang v0.1.25
 	webtyp.com/widget v0.6.60
