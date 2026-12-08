@@ -19,7 +19,7 @@ require (
 	webtyp.com/model v0.2.32
 	webtyp.com/msgtype v0.1.2
 	webtyp.com/orm v0.12.42
-	webtyp.com/router v0.5.20
+	webtyp.com/router v0.5.22
 	webtyp.com/storage v0.2.9
 	webtyp.com/svg v0.3.46
 	webtyp.com/time v0.6.8
